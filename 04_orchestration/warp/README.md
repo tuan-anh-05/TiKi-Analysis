@@ -25,9 +25,9 @@ flowchart LR
 
 | Tệp tin | Vai trò & Chức năng |
 |---|---|
-| **`Dockerfile`** | Cài đặt `cloudflare-warp` và `curl` trên nền Ubuntu 22.04 LTS; cấu hình môi trường khởi chạy daemon và API điều khiển. |
-| **`entrypoint.sh`** | Script khởi động container: Khởi tạo daemon `warp-svc`, chấp nhận điều khoản TOS, thiết lập chế độ SOCKS5 proxy tại cổng `1080`, đăng ký client ID mới và kích hoạt `rotate_api.py`. |
-| **`rotate_api.py`** | Server HTTP Python thuần túy (không phụ thuộc framework ngoài) cung cấp REST API điều khiển xoay IP và kiểm tra trạng thái kết nối. |
+| **`Dockerfile`** | Cài đặt `cloudflare-warp`, `socat` và `curl` trên nền Ubuntu 22.04 LTS; chuẩn hóa định dạng LF cho script khởi động và cấu hình daemon + API điều khiển. |
+| **`entrypoint.sh`** | Script khởi động container: Khởi tạo daemon `warp-svc`, chấp nhận TOS, đăng ký client, bật chế độ SOCKS5 tại cổng nội bộ `127.0.0.1:40000`, dùng `socat` forward `0.0.0.0:1080 -> 127.0.0.1:40000` cho mạng Docker và khởi chạy `rotate_api.py`. |
+| **`rotate_api.py`** | Server HTTP đa luồng (`ThreadingHTTPServer`) thuần Python có khóa `_rotate_lock`, cung cấp REST API kiểm tra health/trạng thái và điều khiển xoay IP. |
 
 ---
 
@@ -35,9 +35,10 @@ flowchart LR
 
 | Phương thức | Endpoint | Chức năng | Phản hồi mẫu (JSON) |
 |:---:|---|---|---|
-| **`GET`** | `/status` | Kiểm tra trạng thái kết nối WARP và lấy địa chỉ IP công khai hiện tại. | `{"status": "Connected", "ip": "104.28.x.x"}` |
-| **`POST`** | `/rotate` | Ngắt và kết nối lại phiên WireGuard để nhận địa chỉ IP mới (thời gian xử lý ~2s). | `{"success": true, "message": "Rotated IP", "new_ip": "104.28.y.y"}` |
-| **`POST`** | `/reset` | Đăng ký tài khoản WARP mới hoàn toàn (`warp-cli registration new`) khi cần đổi dải mạng. | `{"success": true, "message": "Registration reset", "new_ip": "104.28.z.z"}` |
+| **`GET`** | `/health` | Healthcheck cho Docker: trả HTTP `200` chỉ khi WARP đang `connected` **và** lấy được IP thật qua cổng SOCKS5 `1080`, ngược lại trả HTTP `503`. | `{"status": "connected", "ip": "104.28.x.x", "proxy_port": "1080"}` |
+| **`GET`** | `/status`, `/ip` | Kiểm tra trạng thái kết nối WARP và lấy địa chỉ IP công khai hiện tại (luôn trả HTTP `200`). | `{"status": "connected", "ip": "104.28.x.x", "proxy_port": "1080"}` |
+| **`POST`** | `/rotate` | Ngắt và kết nối lại phiên WARP để nhận địa chỉ IP mới; nếu IP không đổi sẽ tự động fallback sang reset đăng ký. | `{"message": "Rotated successfully", "old_ip": "104.28.x.x", "new_ip": "104.28.y.y"}` |
+| **`POST`** | `/reset` | Xóa và đăng ký tài khoản WARP mới hoàn toàn (`warp-cli registration new`) rồi cấu hình lại chế độ proxy. | `{"message": "Registration reset successfully", "old_ip": "104.28.x.x", "new_ip": "104.28.z.z"}` |
 
 ---
 
@@ -52,17 +53,19 @@ Trong [`04_orchestration/airflow/docker-compose.yml`](../airflow/docker-compose.
     image: tiki-warp:local
     restart: unless-stopped
     cap_add:
-      - NET_ADMIN          # Quyền quản trị mạng để tạo interface ảo WireGuard (Cloudflare WARP)
+      - NET_ADMIN          # Quyền quản trị mạng để tạo interface ảo (Cloudflare WARP)
     devices:
-      - /dev/net/tun:/dev/net/tun  # Thiết bị TUN/TAP bắt buộc cho WireGuard
+      - /dev/net/tun:/dev/net/tun  # Thiết bị TUN/TAP bắt buộc cho WARP
     environment:
-      - WARP_PORT=1080     # Cổng proxy SOCKS5
-      - API_PORT=8000      # Cổng điều khiển xoay IP
+      - WARP_PORT=1080             # Cổng proxy SOCKS5 mở trên 0.0.0.0 qua socat
+      - WARP_INTERNAL_PORT=40000   # Cổng nội bộ loopback của warp-svc
+      - API_PORT=8000              # Cổng điều khiển xoay IP
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/status"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 10s
       retries: 5
+      start_period: 20s
 ```
 
 ---

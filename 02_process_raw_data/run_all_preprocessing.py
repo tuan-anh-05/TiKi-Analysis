@@ -90,7 +90,15 @@ def run_pipeline():
 
     state = load_state()
     run_date = os.environ.get("TIKI_RUN_DATE")
+    skip_modules = {
+        item.strip()
+        for item in os.environ.get("TIKI_SKIP_MODULES", "").split(",")
+        if item.strip()
+    }
     for name, input_files, output_files, runner in module_definitions():
+        if name in skip_modules:
+            print(f">> {name}: tạm bỏ qua theo TIKI_SKIP_MODULES.\n")
+            continue
         input_hashes = {str(path): file_sha256(path) for path in input_files}
         if should_skip_module(name, input_hashes, output_files, state):
             print(f">> {name}: input/output không đổi, bỏ qua transform.\n")

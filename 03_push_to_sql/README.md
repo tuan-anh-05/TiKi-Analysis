@@ -41,11 +41,11 @@ Script `push_to_database.py` áp dụng cơ chế nạp gia tăng với **4 quy 
 | Nhóm dữ liệu | Bảng đích (PostgreSQL) | Cơ chế so sánh & nạp an toàn |
 |---|---|---|
 | **1. Category** | `dim_category`<br/>`dim_sub_category` | **Chỉ nạp 1 lần duy nhất**: Kiểm tra trạng thái trong checkpoint và kiểm tra dữ liệu hiện có trong bảng. Nếu đã có dữ liệu, script tự động bỏ qua để tiết kiệm tài nguyên. |
-| **2. Daily Price** | `fact_daily_price` | **Đối chiếu từng khóa với Database**: Đọc danh sách khóa `(product_id, seller_product_id, crawl_date)` từ database về bộ nhớ, chỉ nạp các dòng có khóa mới. Chèn dữ liệu bằng lệnh `ON CONFLICT DO NOTHING`. |
+| **2. Daily Price** | `fact_daily_price` | **Kiểm tra SHA-256 & đối chiếu từng khóa với Database**: Nếu tệp `daily_price_history.csv` không đổi so với checkpoint và bảng đã có dữ liệu thì bỏ qua ngay; ngược lại đối chiếu khóa `(product_id, seller_product_id, crawl_date)` và chèn bằng `ON CONFLICT DO NOTHING`. |
 | **3. Monthly Snapshot** | `dim_product_listing`<br/>`product_detail`<br/>`product_seller`<br/>`product_category_map`<br/>`dim_product` | **So sánh snapshot tháng**: Đối chiếu các khóa snapshot theo tháng (`YYYY-MM`). Sau khi nạp lịch sử vào `product_detail`, script tự động chạy câu lệnh `UPSERT` để cập nhật trạng thái mới nhất của từng sản phẩm vào Dimension `dim_product` (SCD Type 1). |
-| **4. Review** | `fact_review` | **Lọc theo bộ 3 khóa kết hợp (Composite Key)**: Lọc chính xác theo `(review_id, product_id, seller_product_id)`. Đảm bảo độ chính xác tuyệt đối, không bao giờ bị nhận diện nhầm giữa các biến thể hoặc các gian hàng khác nhau. |
+| **4. Review** | `fact_review` | **Kiểm tra SHA-256 & lọc theo bộ 3 khóa kết hợp (Composite Key)**: Bỏ qua bước tải >1 triệu khóa từ DB khi `product_review.csv` không đổi; khi có review mới thì lọc chính xác theo `(review_id, product_id, seller_product_id)` theo từng khối 150.000 dòng. |
 
-> 🛡️ **Bảo đảm tính Idempotent**: Toàn bộ thao tác chèn bản ghi sử dụng phương thức `insert_ignore_conflicts` (`pg_insert().on_conflict_do_nothing()`). Nếu pipeline bị ngắt quãng và chạy lại, dữ liệu tuyệt đối không bao giờ bị nhân đôi dòng (duplicate rows).
+> 🛡️ **Bảo đảm tính Idempotent & Làm mới Dashboard Views**: Toàn bộ thao tác chèn bản ghi sử dụng phương thức `insert_ignore_conflicts` (`pg_insert().on_conflict_do_nothing()`), nên nếu pipeline bị ngắt quãng và chạy lại, dữ liệu không bị nhân đôi dòng. Sau khi nạp xong dữ liệu mới, `push_to_database.py` tự động gọi `refresh_dashboard_materialized_views()` để làm mới 3 Materialized Views (`mv_dash_review_stars`, `mv_dash_review_aspect`, `mv_dash_daily_series`) nếu đã được khởi tạo trên Supabase.
 
 ---
 

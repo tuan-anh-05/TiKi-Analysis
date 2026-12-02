@@ -6,8 +6,6 @@ Ghi vào: 02_process_raw_data/product/
 
 from pathlib import Path
 import os
-from datetime import datetime
-from zoneinfo import ZoneInfo
 import pandas as pd
 
 
@@ -19,27 +17,13 @@ def get_project_dir() -> Path:
     return current
 
 
-def filter_current_month(df: pd.DataFrame) -> pd.DataFrame:
-    """Keep only rows whose crawl_date belongs to the month this script runs.
-
-    If running manually outside Airflow (no TIKI_RUN_DATE) and current month has
-    no data, automatically falls back to the latest month present in the dataset.
-    """
-    df["crawl_date"] = df["crawl_date"].astype(str).str.strip().str[:7]
-    run_date = os.environ.get("TIKI_RUN_DATE")
-    if run_date:
-        target_month = datetime.strptime(run_date, "%Y-%m-%d").strftime("%Y-%m")
-    else:
-        target_month = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%Y-%m")
-        if not (df["crawl_date"] == target_month).any() and not df.empty:
-            valid_months = df["crawl_date"].loc[df["crawl_date"].str.match(r"^\d{4}-\d{2}$")].dropna()
-            if not valid_months.empty:
-                latest_month = valid_months.max()
-                print(f"  [INFO] Tháng hiện tại ({target_month}) chưa có dữ liệu; tự động dùng tháng mới nhất: {latest_month}")
-                target_month = latest_month
-
-    filtered = df.loc[df["crawl_date"] == target_month].copy()
-    print(f"  ✓ Lọc crawl_date tháng {target_month}: giữ {len(filtered):,}/{len(df):,} dòng")
+def filter_valid_months(df: pd.DataFrame) -> pd.DataFrame:
+    """Giữ toàn bộ các dòng có crawl_date hợp lệ (YYYY-MM) để không bỏ sót tháng cũ/chạy trễ."""
+    df["crawl_date"] = df["crawl_date"].astype(str).str.replace("\ufeff", "", regex=False).str.strip().str[:7]
+    valid_mask = df["crawl_date"].str.match(r"^\d{4}-\d{2}$", na=False)
+    filtered = df.loc[valid_mask].copy()
+    months = sorted(filtered["crawl_date"].unique().tolist())
+    print(f"  ✓ Lọc crawl_date hợp lệ ({', '.join(months) if months else 'không có'}): giữ {len(filtered):,}/{len(df):,} dòng")
     return filtered
 
 
@@ -49,12 +33,68 @@ def strip_embedded_bom(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _normalize_key_value(value, is_date: bool = False) -> str:
+    if pd.isna(value):
+        return ""
+    text = str(value).replace("\ufeff", "").strip()
+    if text.lower() in {"", "nan", "none", "<na>", "null"}:
+        return ""
+    if is_date:
+        return text[:7]
+    if text.endswith(".0") and text[:-2].lstrip("-").isdigit():
+        return text[:-2]
+    return text
+
+
+def _build_key_tuples(df: pd.DataFrame, key_cols: list[str]) -> list[tuple[str, ...]]:
+    normalized_cols = [
+        [_normalize_key_value(v, is_date=(col == "crawl_date")) for v in df[col].tolist()]
+        for col in key_cols
+    ]
+    return list(zip(*normalized_cols))
+
+
+def append_new_rows(df: pd.DataFrame, output_file: Path, key_cols: list[str]) -> pd.DataFrame:
+    """Nối các dòng có khóa mới vào cuối file Silver, giữ nguyên dữ liệu các tháng/lượt trước."""
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    has_data = output_file.exists() and output_file.stat().st_size > 0
+
+    if has_data:
+        existing_header = pd.read_csv(output_file, nrows=0, encoding="utf-8-sig").columns.tolist()
+        existing_keys_df = pd.read_csv(
+            output_file,
+            usecols=key_cols,
+            dtype={col: "string" for col in key_cols},
+            encoding="utf-8-sig",
+            low_memory=False,
+        )
+        known_keys = set(_build_key_tuples(existing_keys_df, key_cols))
+        incoming_keys = _build_key_tuples(df, key_cols)
+        new_df = df.loc[[key not in known_keys for key in incoming_keys]].copy()
+        for col in existing_header:
+            if col not in new_df.columns:
+                new_df[col] = pd.NA
+        new_df = new_df[existing_header]
+    else:
+        new_df = df
+
+    if not new_df.empty:
+        new_df.to_csv(
+            output_file,
+            mode="a" if has_data else "w",
+            header=not has_data,
+            index=False,
+            encoding="utf-8" if has_data else "utf-8-sig",
+        )
+    return new_df
+
+
 def clean_product_listing(input_file: Path, output_file: Path) -> pd.DataFrame:
     print(f"\n[Product Listing] Đang xử lý: {input_file.name}")
     df = pd.read_csv(input_file, encoding="utf-8-sig", low_memory=False)
     df = strip_embedded_bom(df)
     initial_len = len(df)
-    df = filter_current_month(df)
+    df = filter_valid_months(df)
 
     for col in ["product_id", "seller_product_id", "category_id"]:
         df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
@@ -64,14 +104,14 @@ def clean_product_listing(input_file: Path, output_file: Path) -> pd.DataFrame:
     df = df.dropna(subset=["product_id", "seller_product_id", "category_id"])
     for col in ["product_id", "seller_product_id", "category_id"]:
         df[col] = df[col].astype("int64")
-    df = df.drop_duplicates(subset=["product_id", "seller_product_id", "category_id", "crawl_date"], keep="first")
-    df = df.sort_values(by=["category_id", "product_id"]).reset_index(drop=True)
+    key_cols = ["product_id", "seller_product_id", "category_id", "crawl_date"]
+    df = df.drop_duplicates(subset=key_cols, keep="first").reset_index(drop=True)
+    df = df.sort_values(by=["crawl_date", "category_id", "product_id"]).reset_index(drop=True)
 
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_file, index=False, encoding="utf-8-sig")
-    print(f"  ✓ Trước: {initial_len:,} dòng | Sau: {len(df):,} dòng (loại {initial_len - len(df):,} dòng)")
-    print(f"  ✓ Đã lưu file sạch tại: {output_file}")
-    return df
+    new_df = append_new_rows(df, output_file, key_cols)
+    print(f"  ✓ Raw: {initial_len:,} dòng | Hợp lệ mọi tháng: {len(df):,} | Mới nối thêm: {len(new_df):,}")
+    print(f"  ✓ Đã cập nhật file sạch tại: {output_file}")
+    return new_df
 
 
 def clean_product_detail(input_file: Path, output_file: Path) -> pd.DataFrame:
@@ -79,7 +119,7 @@ def clean_product_detail(input_file: Path, output_file: Path) -> pd.DataFrame:
     df = pd.read_csv(input_file, encoding="utf-8-sig", low_memory=False)
     df = strip_embedded_bom(df)
     initial_len = len(df)
-    df = filter_current_month(df)
+    df = filter_valid_months(df)
 
     # 1. Chuẩn hóa ID
     df["product_id"] = pd.to_numeric(df["product_id"], errors="coerce").astype("Int64")
@@ -115,18 +155,18 @@ def clean_product_detail(input_file: Path, output_file: Path) -> pd.DataFrame:
     if "product_type" in df.columns:
         df["product_type"] = df["product_type"].fillna("standard").astype(str)
 
-    # 7. Khử trùng lặp trên product_id
+    # 7. Khử trùng lặp trên (product_id, crawl_date)
     df = df.dropna(subset=["product_id"])
     df["product_id"] = df["product_id"].astype("int64")
-    df = df.drop_duplicates(subset=["product_id", "crawl_date"], keep="last").reset_index(drop=True)
-    df = df.sort_values(by="product_id").reset_index(drop=True)
+    key_cols = ["product_id", "crawl_date"]
+    df = df.drop_duplicates(subset=key_cols, keep="last").reset_index(drop=True)
+    df = df.sort_values(by=["crawl_date", "product_id"]).reset_index(drop=True)
 
-    # 8. Lưu kết quả
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_file, index=False, encoding="utf-8-sig")
-    print(f"  ✓ Trước: {initial_len:,} dòng | Sau: {len(df):,} dòng (loại {initial_len - len(df):,} dòng)")
-    print(f"  ✓ Đã lưu file sạch tại: {output_file}")
-    return df
+    # 8. Nối thêm các dòng mới vào cuối file Silver
+    new_df = append_new_rows(df, output_file, key_cols)
+    print(f"  ✓ Raw: {initial_len:,} dòng | Hợp lệ mọi tháng: {len(df):,} | Mới nối thêm: {len(new_df):,}")
+    print(f"  ✓ Đã cập nhật file sạch tại: {output_file}")
+    return new_df
 
 
 def clean_product_seller(input_file: Path, output_file: Path) -> pd.DataFrame:
@@ -134,7 +174,7 @@ def clean_product_seller(input_file: Path, output_file: Path) -> pd.DataFrame:
     df = pd.read_csv(input_file, encoding="utf-8-sig", low_memory=False)
     df = strip_embedded_bom(df)
     initial_len = len(df)
-    df = filter_current_month(df)
+    df = filter_valid_months(df)
 
     # 1. Chuẩn hóa ID
     df["product_id"] = pd.to_numeric(df["product_id"], errors="coerce").astype("Int64")
@@ -164,14 +204,13 @@ def clean_product_seller(input_file: Path, output_file: Path) -> pd.DataFrame:
     df["product_id"] = df["product_id"].astype("int64")
     df["seller_product_id"] = df["seller_product_id"].astype("int64")
     df = df.drop_duplicates(subset=dedup_cols, keep="first").reset_index(drop=True)
-    df = df.sort_values(by=["product_id", "is_current_seller"], ascending=[True, False]).reset_index(drop=True)
+    df = df.sort_values(by=["crawl_date", "product_id", "is_current_seller"], ascending=[True, True, False]).reset_index(drop=True)
 
-    # 7. Lưu kết quả
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_file, index=False, encoding="utf-8-sig")
-    print(f"  ✓ Trước: {initial_len:,} dòng | Sau: {len(df):,} dòng (loại {initial_len - len(df):,} dòng)")
-    print(f"  ✓ Đã lưu file sạch tại: {output_file}")
-    return df
+    # 7. Nối thêm các dòng mới vào cuối file Silver
+    new_df = append_new_rows(df, output_file, dedup_cols)
+    print(f"  ✓ Raw: {initial_len:,} dòng | Hợp lệ mọi tháng: {len(df):,} | Mới nối thêm: {len(new_df):,}")
+    print(f"  ✓ Đã cập nhật file sạch tại: {output_file}")
+    return new_df
 
 
 def clean_product_category(input_file: Path, output_file: Path) -> pd.DataFrame:
@@ -179,7 +218,7 @@ def clean_product_category(input_file: Path, output_file: Path) -> pd.DataFrame:
     df = pd.read_csv(input_file, encoding="utf-8-sig", low_memory=False)
     df = strip_embedded_bom(df)
     initial_len = len(df)
-    df = filter_current_month(df)
+    df = filter_valid_months(df)
 
     # 1. Chuẩn hóa ID
     df["product_id"] = pd.to_numeric(df["product_id"], errors="coerce").astype("Int64")
@@ -210,14 +249,13 @@ def clean_product_category(input_file: Path, output_file: Path) -> pd.DataFrame:
     df["product_id"] = df["product_id"].astype("int64")
     df["category_id"] = df["category_id"].astype("int64")
     df = df.drop_duplicates(subset=dedup_cols, keep="first").reset_index(drop=True)
-    df = df.sort_values(by=["product_id", "category_level"]).reset_index(drop=True)
+    df = df.sort_values(by=["crawl_date", "product_id", "category_level"]).reset_index(drop=True)
 
-    # 6. Lưu kết quả
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_file, index=False, encoding="utf-8-sig")
-    print(f"  ✓ Trước: {initial_len:,} dòng | Sau: {len(df):,} dòng (loại {initial_len - len(df):,} dòng)")
-    print(f"  ✓ Đã lưu file sạch tại: {output_file}")
-    return df
+    # 6. Nối thêm các dòng mới vào cuối file Silver
+    new_df = append_new_rows(df, output_file, dedup_cols)
+    print(f"  ✓ Raw: {initial_len:,} dòng | Hợp lệ mọi tháng: {len(df):,} | Mới nối thêm: {len(new_df):,}")
+    print(f"  ✓ Đã cập nhật file sạch tại: {output_file}")
+    return new_df
 
 
 def main():

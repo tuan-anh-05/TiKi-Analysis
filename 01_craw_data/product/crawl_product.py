@@ -164,6 +164,11 @@ def crawl_product_ids():
 
     print(f"Tổng danh mục cần quét lại: {len(categories)}")
 
+    failed_categories = 0
+    consecutive_page1_failures = 0
+    total_seen_products = 0
+    aborted_reason = None
+
     for cat_index, cat in categories.iterrows():
         category_id = str(cat["category_id"]).strip()
         params = {
@@ -175,6 +180,7 @@ def crawl_product_ids():
         seen_products = set()
         seen_pages = set()
         reached_end = False
+        page1_failed = False
 
         print(f"\n[{cat_index + 1}/{len(categories)}] Bắt đầu crawl: {cat['name']}")
 
@@ -185,7 +191,11 @@ def crawl_product_ids():
                     records = fetch_listing(params)
                 except (requests.RequestException, ValueError, RuntimeError) as exc:
                     print(f"[LỖI] {cat['name']} trang {page}: {exc}")
+                    if page == 1:
+                        page1_failed = True
                     break
+
+                consecutive_page1_failures = 0
 
                 # Chỉ response có danh sách data rỗng mới xác nhận hết danh mục.
                 if not records:
@@ -257,6 +267,17 @@ def crawl_product_ids():
             f"[{status}] {cat['name']}: "
             f"{len(seen_products):,} cặp product_id/seller_product_id đã thấy"
         )
+        total_seen_products += len(seen_products)
+        if page1_failed:
+            failed_categories += 1
+            consecutive_page1_failures += 1
+            if consecutive_page1_failures >= 5:
+                aborted_reason = (
+                    f"Dừng sớm: {consecutive_page1_failures} danh mục liên tiếp lỗi ngay trang 1 "
+                    "(nghi lỗi mạng/proxy WARP)."
+                )
+                print(f"[LỖI NGHIÊM TRỌNG] {aborted_reason}")
+                break
 
     # Dedupe dữ liệu đã lưu; không xóa dữ liệu của những lần crawl trước.
     if INPUT_FILE.exists() and INPUT_FILE.stat().st_size > 0:
@@ -275,6 +296,14 @@ def crawl_product_ids():
         )
         df.to_csv(INPUT_FILE, index=False, encoding="utf-8-sig")
         print(f"\nTổng số dòng sau dedupe: {len(df):,}")
+
+    if aborted_reason:
+        raise RuntimeError(aborted_reason)
+    if len(categories) > 0 and (failed_categories == len(categories) or total_seen_products == 0):
+        raise RuntimeError(
+            f"Listing crawl thất bại: {failed_categories}/{len(categories)} danh mục lỗi trang 1, "
+            f"tổng sản phẩm thu thập được = {total_seen_products}."
+        )
 
     print("\nHoàn tất tiến trình crawl danh sách product_id!")
 
@@ -630,7 +659,7 @@ def main():
 
     status_text = "DỪNG SỚM do bị chặn (chạy lại sau để tiếp tục)" if stopped else "Hoàn tất"
     print(f"\n{status_text}: thành công {ok_count}, lỗi {err_count}")
-    if stopped:
+    if stopped or (len(todo) > 0 and ok_count == 0 and err_count > 0):
         sys.exit(1)
 
 if __name__ == "__main__":

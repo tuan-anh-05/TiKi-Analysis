@@ -24,18 +24,20 @@ def main():
             print(f"Không tìm thấy file {path}")
             return
 
-    # 1. Map product_id -> category_id
-    df_p = pd.read_csv(prod_csv, usecols=["product_id", "category_id"])
-    prod_cat = {}
-    for _, row in df_p.iterrows():
-        pid = str(int(row["product_id"])) if pd.notnull(row["product_id"]) else ""
-        if pid and pid not in prod_cat:
-            prod_cat[pid] = str(int(row["category_id"])) if pd.notnull(row["category_id"]) else ""
+    # 1. Map product_id -> category_id (ưu tiên snapshot tháng mới nhất, khớp export_data.py)
+    df_p = pd.read_csv(prod_csv, usecols=lambda c: c in {"product_id", "category_id", "crawl_date"}, low_memory=False)
+    df_p = df_p.dropna(subset=["product_id", "category_id"])
+    if "crawl_date" in df_p.columns:
+        df_p = df_p.sort_values(by=["crawl_date", "category_id"], ascending=[False, True], kind="stable")
+    df_p = df_p.drop_duplicates(subset=["product_id"], keep="first")
+    prod_cat = dict(zip(df_p["product_id"].astype(int).astype(str), df_p["category_id"].astype(int).astype(str)))
 
-    # 2. product_detail -> pid_list (thứ tự chỉ số trong RAW.p)
+    # 2. product_detail -> pid_list (thứ tự chỉ số trong RAW.p, khớp export_data.py)
     pid_list = []
     seen = set()
-    df_pd = pd.read_csv(detail_csv, usecols=["product_id"])
+    df_pd = pd.read_csv(detail_csv, usecols=lambda c: c in {"product_id", "crawl_date"}, low_memory=False)
+    if "crawl_date" in df_pd.columns:
+        df_pd = df_pd.sort_values(by=["crawl_date", "product_id"], ascending=[False, True], kind="stable")
     for pid_val in df_pd["product_id"].dropna():
         pid = str(int(pid_val))
         cid = prod_cat.get(pid)
@@ -56,16 +58,21 @@ def main():
     df_d["product_id"] = df_d["product_id"].dropna().astype(int).astype(str)
     df_d = df_d[df_d["product_id"].isin(pid_to_idx)]
 
-    dates = sorted(df_d["crawl_date"].dropna().unique())
-    if not dates:
+    raw_dates = sorted(df_d["crawl_date"].dropna().astype(str).str[:10].unique())
+    if not raw_dates:
         print("Không tìm thấy ngày trong dữ liệu giá hằng ngày.")
         return
 
-    d0 = str(dates[0])
-    n_days = len(dates)
-    date_to_idx = {d: i for i, d in enumerate(dates)}
+    # Tạo dải ngày lịch liên tục (khớp với generate_series ở Supabase và dayDate ở frontend)
+    # để các ngày thiếu crawl được điền -1 thay vì làm lệch trục ngày trên biểu đồ.
+    d0 = str(raw_dates[0])
+    d_last = str(raw_dates[-1])
+    full_dates = pd.date_range(start=d0, end=d_last, freq="D").strftime("%Y-%m-%d").tolist()
+    n_days = len(full_dates)
+    date_to_idx = {d: i for i, d in enumerate(full_dates)}
 
     # Với mỗi sản phẩm và ngày, chọn seller_product_id nhỏ nhất
+    df_d["crawl_date"] = df_d["crawl_date"].astype(str).str[:10]
     df_d = df_d.sort_values(["product_id", "seller_product_id", "crawl_date"])
     df_d = df_d.drop_duplicates(subset=["product_id", "crawl_date"], keep="first")
 
@@ -111,7 +118,7 @@ def main():
     with open(data_path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"[Chuỗi ngày] Đã nạp thành công: {d0} -> {dates[-1]} ({n_days} ngày), {dy_products} sản phẩm theo dõi trong {time.time()-t0:.2f}s")
+    print(f"[Chuỗi ngày] Đã nạp thành công: {d0} -> {d_last} ({n_days} ngày lịch), {dy_products} sản phẩm theo dõi trong {time.time()-t0:.2f}s")
 
 if __name__ == "__main__":
     main()

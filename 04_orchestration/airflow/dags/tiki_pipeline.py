@@ -66,6 +66,10 @@ def should_crawl_product(**context) -> bool:
 
 def should_crawl_review(**context) -> bool:
     manual_task = requested_manual_task(**context)
+    if manual_task == "review":
+        return True
+    if is_monthly_crawl_running():
+        return False
     return "review" in selected_tasks(local_run_time(**context), manual_task)
 
 
@@ -81,9 +85,15 @@ def invoke_task(task_name: str, **context) -> None:
         command.append(str(run_id))
     if run_at:
         command.append(run_at.in_timezone("Asia/Ho_Chi_Minh").format("YYYY-MM-DD"))
+    env = os.environ.copy()
+    if task_name == "preprocess" and is_monthly_crawl_running():
+        # Monthly crawl actively writes to 01_craw_data/product/; skip syncing
+        # and transforming product files so daily price runs never overwrite it.
+        env["TIKI_SKIP_MODULES"] = "product"
     subprocess.run(
         command,
         cwd=PROJECT_DIR,
+        env=env,
         check=True,
     )
 

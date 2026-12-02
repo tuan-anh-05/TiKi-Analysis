@@ -155,10 +155,7 @@ CREATE INDEX IF NOT EXISTS ix_review_prodid ON fact_review(product_id);
 CREATE INDEX IF NOT EXISTS ix_review_rating ON fact_review(rating);
 
 -- Views thân thiện với Power BI và phân tích chuyên sâu (Data Analytics)
-DROP VIEW IF EXISTS vw_product_performance CASCADE;
-DROP VIEW IF EXISTS vw_daily_price_analysis CASCADE;
-DROP VIEW IF EXISTS vw_review_analysis CASCADE;
-
+-- Dùng CREATE OR REPLACE VIEW (không DROP CASCADE) để giữ quyền GRANT và tránh gián đoạn truy vấn.
 CREATE OR REPLACE VIEW vw_daily_price_analysis AS
 SELECT 
     p.id,

@@ -1,11 +1,15 @@
 import json
 import os
 import subprocess
+import threading
 import time
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 WARP_PORT = os.environ.get("WARP_PORT", "1080")
+WARP_INTERNAL_PORT = os.environ.get("WARP_INTERNAL_PORT", "40000")
 API_PORT = int(os.environ.get("API_PORT", "8000"))
+
+_rotate_lock = threading.Lock()
 
 def run_cmd(cmd):
     try:
@@ -55,7 +59,7 @@ def reset_registration():
     time.sleep(1)
     run_cmd(["warp-cli", "--accept-tos", "registration", "new"])
     run_cmd(["warp-cli", "--accept-tos", "mode", "proxy"])
-    run_cmd(["warp-cli", "--accept-tos", "proxy", "port", str(WARP_PORT)])
+    run_cmd(["warp-cli", "--accept-tos", "proxy", "port", str(WARP_INTERNAL_PORT)])
     run_cmd(["warp-cli", "--accept-tos", "connect"])
     
     for _ in range(10):
@@ -74,7 +78,16 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode("utf-8"))
 
     def do_GET(self):
-        if self.path in ("/status", "/health", "/ip"):
+        if self.path == "/health":
+            ip = get_warp_ip()
+            ok, status = run_cmd(["warp-cli", "--accept-tos", "status"])
+            connected = "Connected" in status and ip is not None
+            self._send_json(200 if connected else 503, {
+                "status": "connected" if connected else "disconnected",
+                "ip": ip,
+                "proxy_port": WARP_PORT
+            })
+        elif self.path in ("/status", "/ip"):
             ip = get_warp_ip()
             ok, status = run_cmd(["warp-cli", "--accept-tos", "status"])
             self._send_json(200, {
@@ -87,18 +100,20 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path == "/rotate":
-            old_ip = get_warp_ip()
-            new_ip = rotate_connection()
-            if new_ip == old_ip and old_ip is not None:
-                new_ip = reset_registration()
+            with _rotate_lock:
+                old_ip = get_warp_ip()
+                new_ip = rotate_connection()
+                if new_ip == old_ip and old_ip is not None:
+                    new_ip = reset_registration()
             self._send_json(200, {
                 "message": "Rotated successfully",
                 "old_ip": old_ip,
                 "new_ip": new_ip
             })
         elif self.path == "/reset":
-            old_ip = get_warp_ip()
-            new_ip = reset_registration()
+            with _rotate_lock:
+                old_ip = get_warp_ip()
+                new_ip = reset_registration()
             self._send_json(200, {
                 "message": "Registration reset successfully",
                 "old_ip": old_ip,
@@ -111,6 +126,6 @@ class RequestHandler(BaseHTTPRequestHandler):
         print(f"[ROTATE-API] {self.address_string()} - {format % args}", flush=True)
 
 if __name__ == "__main__":
-    server = HTTPServer(("0.0.0.0", API_PORT), RequestHandler)
+    server = ThreadingHTTPServer(("0.0.0.0", API_PORT), RequestHandler)
     print(f"[ROTATE-API] Server listening on port {API_PORT}...", flush=True)
     server.serve_forever()

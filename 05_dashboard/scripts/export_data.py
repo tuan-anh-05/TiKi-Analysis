@@ -24,18 +24,25 @@ def export_data():
     cat_df = pd.read_csv(base_dir / "category" / "category.csv", usecols=["category_id", "name"], low_memory=False)
     cat_name = dict(zip(cat_df["category_id"].astype(str), cat_df["name"]))
 
-    # Product -> Category
-    prod_df = pd.read_csv(base_dir / "product" / "product.csv", usecols=["product_id", "category_id"], low_memory=False)
-    prod_df = prod_df.dropna(subset=["product_id", "category_id"]).drop_duplicates(subset=["product_id"], keep="first")
+    # Product -> Category (ưu tiên snapshot tháng mới nhất, sau đó category_id nhỏ nhất)
+    prod_df = pd.read_csv(base_dir / "product" / "product.csv", usecols=lambda c: c in {"product_id", "category_id", "crawl_date"}, low_memory=False)
+    prod_df = prod_df.dropna(subset=["product_id", "category_id"])
+    if "crawl_date" in prod_df.columns:
+        prod_df = prod_df.sort_values(by=["crawl_date", "category_id"], ascending=[False, True], kind="stable")
+    prod_df = prod_df.drop_duplicates(subset=["product_id"], keep="first")
     prod_cat = dict(zip(prod_df["product_id"].astype(int).astype(str), prod_df["category_id"].astype(int).astype(str)))
 
     print("2. Đang nạp thông tin người bán...")
-    # Người bán hiện tại
+    # Người bán hiện tại (ưu tiên snapshot tháng mới nhất)
     seller_file = base_dir / "product" / "product_seller.csv"
     seller_dict = {}
     if seller_file.exists():
         seller_df = pd.read_csv(seller_file, low_memory=False)
         seller_df = seller_df[seller_df["is_current_seller"].astype(str).str.lower().isin(["true", "1"])]
+        if "crawl_date" in seller_df.columns:
+            sort_cols = ["crawl_date"] + (["seller_product_id"] if "seller_product_id" in seller_df.columns else [])
+            sort_asc = [False] + ([True] if "seller_product_id" in seller_df.columns else [])
+            seller_df = seller_df.sort_values(by=sort_cols, ascending=sort_asc, kind="stable")
         seller_df = seller_df.drop_duplicates(subset=["product_id"], keep="first")
         for _, r in seller_df.iterrows():
             pid = str(int(r["product_id"])) if pd.notnull(r["product_id"]) else ""
@@ -54,6 +61,8 @@ def export_data():
 
     print("3. Đang xử lý danh mục sản phẩm chi tiết...")
     detail_df = pd.read_csv(base_dir / "product" / "product_detail.csv", low_memory=False)
+    if "crawl_date" in detail_df.columns:
+        detail_df = detail_df.sort_values(by=["crawl_date", "product_id"], ascending=[False, True], kind="stable")
     cats = []
     cat_idx = {}
     brands = []

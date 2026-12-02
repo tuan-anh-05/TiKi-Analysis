@@ -13,6 +13,7 @@ Pipeline Nạp Dữ Liệu Thông Minh (Smart Incremental Load) vào Database
 Tất cả trạng thái nạp được ghi nhận vào file checkpoint riêng của Supabase.
 """
 from datetime import datetime
+import hashlib
 import json
 from pathlib import Path
 import os
@@ -109,6 +110,19 @@ def normalized_key(row):
     return tuple(normalize_key_value(value) for value in row)
 
 
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def table_row_count(cursor, table_name: str) -> int:
+    cursor.execute(f'SELECT COUNT(*) FROM "{table_name}";')
+    return int(cursor.fetchone()[0])
+
+
 def load_database_keys(cursor, table_name: str, key_columns: list[str]) -> set[tuple]:
     columns_sql = ", ".join(f'"{column}"' for column in key_columns)
     cursor.execute(f'SELECT {columns_sql} FROM "{table_name}";')
@@ -136,16 +150,14 @@ def refresh_dashboard_materialized_views(engine, log_file):
         "mv_dash_daily_series",
     ]
     log_msg(log_file, "\n[MATERIALIZED VIEWS] Kiểm tra và làm mới các view cho Dashboard...")
-    with engine.connect() as conn:
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         for view in views:
             try:
                 check_sql = text("SELECT 1 FROM pg_matviews WHERE schemaname = 'public' AND matviewname = :v")
                 exists = conn.execute(check_sql, {"v": view}).fetchone()
                 if exists:
                     log_msg(log_file, f"  -> Đang REFRESH MATERIALIZED VIEW: {view}...")
-                    conn.execution_options(isolation_level="AUTOCOMMIT").execute(
-                        text(f'REFRESH MATERIALIZED VIEW public."{view}";')
-                    )
+                    conn.execute(text(f'REFRESH MATERIALIZED VIEW public."{view}";'))
                     log_msg(log_file, f"  ✓ Đã làm mới [{view}] thành công.")
                 else:
                     log_msg(log_file, f"  - [{view}]: chưa được khởi tạo trên Supabase (bỏ qua).")
@@ -226,21 +238,32 @@ def push_incremental_postgres(project_dir: Path, data_root: Path, db_url: str, l
     log_msg(log_file, "\n[QUY TẮC 2] Kiểm tra dữ liệu Giá hằng ngày (Daily Price):")
     price_file = proc_dir / "daily_price" / "daily_price_history.csv"
     if price_file.exists():
-        df_price = pd.read_csv(price_file, low_memory=False)
-        daily_key_columns = ["product_id", "seller_product_id", "crawl_date"]
-        db_price_keys = load_database_keys(cursor, "fact_daily_price", daily_key_columns)
-        df_new_price, inserted_keys = keep_rows_missing_from_database(
-            df_price, daily_key_columns, db_price_keys
-        )
-        if df_new_price.empty:
-            log_msg(log_file, "  -> [BỎ QUA] Không có khóa giá mới trong database.")
+        price_hash = file_sha256(price_file)
+        db_price_count = table_row_count(cursor, "fact_daily_price")
+        if (
+            cp["daily_price"].get("source_sha256") == price_hash
+            and db_price_count > 0
+            and cp["daily_price"].get("db_row_count") == db_price_count
+        ):
+            log_msg(log_file, f"  -> [BỎ QUA] File daily_price_history.csv và số dòng DB ({db_price_count:,}) không đổi.")
         else:
-            df_new_price.to_sql("fact_daily_price", con=engine, if_exists="append", index=False, method=insert_ignore_conflicts, chunksize=1000)
-            log_msg(log_file, f"  ✓ Đã nạp {len(df_new_price):,} khóa giá chưa có trong database.")
-            total_new_rows += len(df_new_price)
-            db_price_keys.update(inserted_keys)
-            cp["daily_price"]["synced_dates"] = sorted({key[2] for key in db_price_keys if key[2]})
-            conn.commit()
+            df_price = pd.read_csv(price_file, low_memory=False)
+            daily_key_columns = ["product_id", "seller_product_id", "crawl_date"]
+            db_price_keys = load_database_keys(cursor, "fact_daily_price", daily_key_columns)
+            df_new_price, inserted_keys = keep_rows_missing_from_database(
+                df_price, daily_key_columns, db_price_keys
+            )
+            if df_new_price.empty:
+                log_msg(log_file, "  -> [BỎ QUA] Không có khóa giá mới trong database.")
+            else:
+                df_new_price.to_sql("fact_daily_price", con=engine, if_exists="append", index=False, method=insert_ignore_conflicts, chunksize=1000)
+                log_msg(log_file, f"  ✓ Đã nạp {len(df_new_price):,} khóa giá chưa có trong database.")
+                total_new_rows += len(df_new_price)
+                db_price_keys.update(inserted_keys)
+                cp["daily_price"]["synced_dates"] = sorted({key[2] for key in db_price_keys if key[2]})
+                conn.commit()
+            cp["daily_price"]["source_sha256"] = price_hash
+            cp["daily_price"]["db_row_count"] = table_row_count(cursor, "fact_daily_price")
 
     # ==============================================================================
     # QUY TẮC 3: Snapshot tháng - so sánh từng khóa với PostgreSQL.
@@ -324,45 +347,56 @@ def push_incremental_postgres(project_dir: Path, data_root: Path, db_url: str, l
 
     rv_file = proc_dir / "review" / "product_review.csv"
     if rv_file.exists():
-        cursor.execute("SELECT review_id, product_id, seller_product_id FROM fact_review;")
-        existing_composite_keys = set(cursor.fetchall())
-        log_msg(log_file, f"  -> Số khóa kết hợp hiện có trong database: {len(existing_composite_keys):,}")
-
-        new_rv_count = 0
-        chunksize = 150000
-
-        for idx, chunk in enumerate(pd.read_csv(rv_file, chunksize=chunksize, low_memory=False)):
-            for col in ["review_id", "product_id", "seller_product_id"]:
-                chunk[col] = pd.to_numeric(chunk[col], errors="coerce")
-            chunk = chunk.dropna(subset=["review_id", "product_id", "seller_product_id"])
-            chunk["review_id"] = chunk["review_id"].astype("int64")
-            chunk["product_id"] = chunk["product_id"].astype("int64")
-            chunk["seller_product_id"] = chunk["seller_product_id"].astype("int64")
-            chunk["seller_id"] = pd.to_numeric(chunk["seller_id"], errors="coerce").astype("Int64")
-
-            chunk = chunk.drop_duplicates(subset=["review_id", "product_id", "seller_product_id"])
-            chunk_keys = list(zip(chunk["review_id"], chunk["product_id"], chunk["seller_product_id"]))
-
-            is_new_mask = [k not in existing_composite_keys for k in chunk_keys]
-            new_chunk = chunk[is_new_mask]
-
-            if not new_chunk.empty:
-                new_chunk.to_sql("fact_review", con=engine, if_exists="append", index=False, method=insert_ignore_conflicts, chunksize=1000)
-                new_rv_count += len(new_chunk)
-                for k, is_new in zip(chunk_keys, is_new_mask):
-                    if is_new:
-                        existing_composite_keys.add(k)
-                log_msg(log_file, f"  -> Khối {idx + 1}: Nạp thêm {len(new_chunk):,} review mới theo bộ khóa kết hợp...")
-
-        if new_rv_count == 0:
-            log_msg(log_file, "  -> [BỎ QUA] Toàn bộ review đã khớp bộ khóa kết hợp trong database, không có review mới.")
+        rv_hash = file_sha256(rv_file)
+        db_rv_count = table_row_count(cursor, "fact_review")
+        if (
+            cp["review"].get("source_sha256") == rv_hash
+            and db_rv_count > 0
+            and cp["review"].get("db_row_count") == db_rv_count
+        ):
+            log_msg(log_file, f"  -> [BỎ QUA] File product_review.csv và số dòng DB ({db_rv_count:,}) không đổi, tránh tải lại >1M khóa.")
         else:
-            log_msg(log_file, f"  ✓ Đã nạp thành công tổng cộng {new_rv_count:,} review mới vào [fact_review]")
-            total_new_rows += new_rv_count
-            cp["review"]["composite_keys_count"] = len(existing_composite_keys)
-            cp["review"]["last_sync_time"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            cursor.execute("SELECT review_id, product_id, seller_product_id FROM fact_review;")
+            existing_composite_keys = set(cursor.fetchall())
+            log_msg(log_file, f"  -> Số khóa kết hợp hiện có trong database: {len(existing_composite_keys):,}")
 
-        conn.commit()
+            new_rv_count = 0
+            chunksize = 150000
+
+            for idx, chunk in enumerate(pd.read_csv(rv_file, chunksize=chunksize, low_memory=False)):
+                for col in ["review_id", "product_id", "seller_product_id"]:
+                    chunk[col] = pd.to_numeric(chunk[col], errors="coerce")
+                chunk = chunk.dropna(subset=["review_id", "product_id", "seller_product_id"])
+                chunk["review_id"] = chunk["review_id"].astype("int64")
+                chunk["product_id"] = chunk["product_id"].astype("int64")
+                chunk["seller_product_id"] = chunk["seller_product_id"].astype("int64")
+                chunk["seller_id"] = pd.to_numeric(chunk["seller_id"], errors="coerce").astype("Int64")
+
+                chunk = chunk.drop_duplicates(subset=["review_id", "product_id", "seller_product_id"])
+                chunk_keys = list(zip(chunk["review_id"], chunk["product_id"], chunk["seller_product_id"]))
+
+                is_new_mask = [k not in existing_composite_keys for k in chunk_keys]
+                new_chunk = chunk[is_new_mask]
+
+                if not new_chunk.empty:
+                    new_chunk.to_sql("fact_review", con=engine, if_exists="append", index=False, method=insert_ignore_conflicts, chunksize=1000)
+                    new_rv_count += len(new_chunk)
+                    for k, is_new in zip(chunk_keys, is_new_mask):
+                        if is_new:
+                            existing_composite_keys.add(k)
+                    log_msg(log_file, f"  -> Khối {idx + 1}: Nạp thêm {len(new_chunk):,} review mới theo bộ khóa kết hợp...")
+
+            if new_rv_count == 0:
+                log_msg(log_file, "  -> [BỎ QUA] Toàn bộ review đã khớp bộ khóa kết hợp trong database, không có review mới.")
+            else:
+                log_msg(log_file, f"  ✓ Đã nạp thành công tổng cộng {new_rv_count:,} review mới vào [fact_review]")
+                total_new_rows += new_rv_count
+                cp["review"]["composite_keys_count"] = len(existing_composite_keys)
+                cp["review"]["last_sync_time"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+            conn.commit()
+            cp["review"]["source_sha256"] = rv_hash
+            cp["review"]["db_row_count"] = table_row_count(cursor, "fact_review")
 
     save_checkpoint(checkpoint_file, cp)
 

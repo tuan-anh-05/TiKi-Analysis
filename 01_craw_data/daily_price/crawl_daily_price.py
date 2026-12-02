@@ -339,6 +339,16 @@ def crawl_rows(rows, stage):
                 f" | Lỗi: {len(failed_rows)}"
             )
 
+            # Dừng sớm lượt này nếu trọn batch đầu tiên đều lỗi (nghi sự cố mạng/proxy WARP)
+            if completed >= BATCH_SIZE and success == 0 and gone_count == 0:
+                remaining = rows[start + BATCH_SIZE:]
+                failed_rows.extend(remaining)
+                print(
+                    f"[CẢNH BÁO] Lượt {stage}: {completed} sản phẩm liên tiếp lỗi ngay batch đầu "
+                    "(nghi lỗi mạng/proxy); dừng sớm lượt này."
+                )
+                break
+
     return failed_rows, success, gone_count
 
 # ==================================================
@@ -373,8 +383,14 @@ print("\n========== HOÀN TẤT ==========")
 print("Tổng sản phẩm cần crawl:", total)
 for stage, ok, gone_n, remain in stage_stats:
     print(f"Lượt {stage}: thành công {ok} | đã xóa {gone_n} | còn lỗi {remain}")
-print("Tổng thành công:", sum(s[1] for s in stage_stats))
-print("Sản phẩm đã bị xóa (404/410):", sum(s[2] for s in stage_stats))
+total_success = sum(s[1] for s in stage_stats)
+total_gone = sum(s[2] for s in stage_stats)
+print("Tổng thành công:", total_success)
+print("Sản phẩm đã bị xóa (404/410):", total_gone)
 print("Số sản phẩm vẫn lỗi:", len(still_failed))
 print("File giá:", SAVE_FILE.resolve())
 print("File log:", LOG_FILE.resolve())
+
+if total > 0 and total_success == 0 and total_gone == 0 and len(still_failed) > 0:
+    print("[LỖI NGHIÊM TRỌNG] Toàn bộ sản phẩm đều crawl thất bại (nghi lỗi mạng/proxy WARP).")
+    sys.exit(1)

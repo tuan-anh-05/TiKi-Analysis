@@ -41,7 +41,7 @@ Dashboard được thiết kế theo chuẩn phân tích BI hiện đại, phụ
 
 | Tab Báo Cáo | Mục Tiêu Phân Tích | Các Chỉ Số & Biểu Đồ Trọng Tâm |
 |---|---|---|
-| **00 · Tổng quan (Overview)** | Bức tranh toàn cảnh hoạt động kinh doanh trên sàn | - 5 KPI Cards: Doanh số ước tính, Lượng bán lũy kế, Tỷ lệ giảm giá trung bình (ASP), Điểm đánh giá TB toàn sàn, Số lượng sản phẩm.<br/>- Biểu đồ phân bổ tỷ trọng theo Top 10 ngành hàng chủ lực. |
+| **00 · Tổng quan (Overview)** | Bức tranh toàn cảnh hoạt động kinh doanh trên sàn | - 5 KPI Cards: Doanh số ước tính, Lượng bán lũy kế, Giá bán trung bình (ASP) & tỷ lệ giảm giá, Điểm đánh giá TB toàn sàn, Số lượng sản phẩm.<br/>- Biểu đồ phân bổ tỷ trọng theo Top 10 ngành hàng chủ lực. |
 | **01 · Thị trường (Market & Category Share)** | Phân tích cơ cấu sản phẩm và quy luật Pareto 80/20 | - **Đường cong Pareto 80/20**: Minh chứng 1,54% sản phẩm mang lại 80% sản lượng tiêu thụ.<br/>- Cơ cấu doanh thu & sản lượng theo 4 phân khúc giá (Dưới 100k, 100k-500k, 500k-2tr, Trên 2tr).<br/>- Tỷ lệ sản phẩm "đuôi dài" chưa phát sinh đơn hàng (36,7%). |
 | **02 · Hành vi & Giá bán (Pricing Elasticity & 1P vs 3P)** | Đánh giá hiệu quả giảm giá & Cạnh tranh gian hàng | - Tương quan giữa độ sâu giảm giá (`discount_rate`) và sản lượng bán trung bình.<br/>- So sánh thị phần, chênh lệch giá và tỷ lệ thắng Buy Box (`is_best_store`) giữa **Tiki Trading (1P)** và **Nhà bán sàn (3P)**. |
 | **03 · Đánh giá & Tiếng nói KH (Customer Sentiment & Trust)** | Chất lượng dịch vụ & Rủi ro trải nghiệm khách hàng | - Phân bổ điểm số 1★ đến 5★.<br/>- Danh sách **107 SKU bán chạy nhưng điểm thấp (< 4★)** cần gắn cờ đối soát chất lượng.<br/>- Tác động của đánh giá có hình ảnh và xác thực "Đã mua hàng" đối với mức độ tin cậy. |
@@ -79,7 +79,7 @@ python 05_dashboard/build.py --no-open
   2. Đảm bảo các View trong `sql/supabase_views.sql` đã được khởi tạo trên Supabase.
   3. Chạy `python 05_dashboard/build.py`. Script sẽ gọi `export_data_supabase.py` để lấy dữ liệu qua PostgREST API.
 
-Sau khi build hoàn tất, file `dashboard_v2.html` được tạo ra hoàn chỉnh (khoảng ~5.3 MB) và tự động mở trên trình duyệt mặc định.
+Sau khi build hoàn tất, file `dashboard_v2.html` được tạo ra hoàn chỉnh (khoảng ~5–6 MB) và tự động mở trên trình duyệt mặc định.
 
 ---
 
@@ -91,6 +91,8 @@ Sau khi build hoàn tất, file `dashboard_v2.html` được tạo ra hoàn ch�
 ├── build.ps1                      # PowerShell wrapper tiện ích cho môi trường Windows
 ├── dashboard_v2_template.html     # Khung mẫu giao diện HTML5/CSS3/Vanilla JS
 ├── dashboard_v2.html              # Thành phẩm SPA sau build (mở xem trực tiếp offline)
+├── data.json                      # Dữ liệu JSON tổng hợp dùng để nhúng vào template (sinh khi build)
+├── review_stars.csv               # Bảng cache đếm sao đánh giá theo sản phẩm (tự sinh ở chế độ CSV)
 ├── README.md                      # Tài liệu hướng dẫn sử dụng
 ├── .env.example                   # Mẫu khai báo biến môi trường Supabase
 ├── .gitignore
@@ -102,5 +104,5 @@ Sau khi build hoàn tất, file `dashboard_v2.html` được tạo ra hoàn ch�
 │
 └── sql/                           # Định nghĩa View & Lập lịch trên Supabase
     ├── supabase_views.sql         # DDL tạo View và Materialized Views tối ưu cho Dashboard
-    └── supabase_schedule_refresh.sql # Lịch cron pg_timetable tự động làm mới view
+    └── supabase_schedule_refresh.sql # Lịch cron pg_cron tự động làm mới Materialized Views
 ```

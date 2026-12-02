@@ -1,7 +1,7 @@
 -- Tự động làm mới các bảng tổng hợp của dashboard mỗi ngày (chạy MỘT LẦN trong Supabase -> SQL Editor).
 -- Bước 0: bật tiện ích lập lịch: Supabase Dashboard -> Database -> Extensions -> tìm "pg_cron" -> Enable.
 
--- Làm mới lúc 22:30 giờ Việt Nam = 15:30 UTC (pg_cron tính theo UTC), trước khi GitHub Actions dựng dashboard lúc 23:00.
+-- Làm mới lúc 22:30 giờ Việt Nam = 15:30 UTC (pg_cron tính theo UTC), sau lượt chạy Airflow buổi tối.
 select cron.schedule(
   'refresh_dashboard_mvs',
   '30 15 * * *',

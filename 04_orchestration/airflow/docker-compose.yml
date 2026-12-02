@@ -1,5 +1,11 @@
 name: tiki-local-etl
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   airflow-db:
     image: postgres:16
@@ -14,6 +20,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
+    logging: *default-logging
 
   minio:
     image: quay.io/minio/aistor/minio:latest
@@ -27,7 +35,13 @@ services:
     volumes:
       - minio-data:/mnt/data
       - ./minio.license:/minio.license:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
+    logging: *default-logging
 
   warp:
     build:
@@ -40,13 +54,15 @@ services:
       - /dev/net/tun:/dev/net/tun
     environment:
       - WARP_PORT=1080
+      - WARP_INTERNAL_PORT=40000
       - API_PORT=8000
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/status"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 10s
       retries: 5
-      start_period: 10s
+      start_period: 20s
+    logging: *default-logging
 
   airflow-init:
     build:
@@ -73,6 +89,7 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:-tiki-lake}
       SUPABASE_DB_URL: ${SUPABASE_DB_URL:?Set SUPABASE_DB_URL in .env}
       TIKI_PROJECT_DIR: /opt/tiki/project
+      TIKI_DATA_DIR: ${TIKI_DATA_DIR:-/opt/tiki/project}
       WARP_PROXY_URL: ${WARP_PROXY_URL:-socks5h://warp:1080}
       WARP_CONTROL_URL: ${WARP_CONTROL_URL:-http://warp:8000}
     volumes:
@@ -84,25 +101,36 @@ services:
         airflow db migrate &&
         (airflow users create --username "$${AIRFLOW_ADMIN_USER}" --password "$${AIRFLOW_ADMIN_PASSWORD}" --firstname Tiki --lastname Admin --role Admin --email admin@localhost || true) &&
         (airflow pools set tiki_sync_pool 1 "Exclusive pool for transform and database load" || true)
+    logging: *default-logging
 
   airflow-webserver:
     image: tiki-airflow:local
-    build:
-      context: .
     depends_on:
       airflow-init:
         condition: service_completed_successfully
       minio:
-        condition: service_started
+        condition: service_healthy
       warp:
         condition: service_healthy
-    environment: *airflow-environment
+    environment:
+      <<: *airflow-environment
+      AIRFLOW__WEBSERVER__WORKERS: "2"
     volumes:
       - ../..:/opt/tiki/project
     ports:
       - "127.0.0.1:8080:8080"
-    command: webserver
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - rm -f /opt/airflow/airflow-webserver.pid && exec airflow webserver
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
+    logging: *default-logging
 
   airflow-scheduler:
     image: tiki-airflow:local
@@ -110,7 +138,7 @@ services:
       airflow-init:
         condition: service_completed_successfully
       minio:
-        condition: service_started
+        condition: service_healthy
       warp:
         condition: service_healthy
     environment: *airflow-environment
@@ -118,6 +146,7 @@ services:
       - ../..:/opt/tiki/project
     command: scheduler
     restart: unless-stopped
+    logging: *default-logging
 
 volumes:
   airflow-db-data:

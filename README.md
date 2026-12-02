@@ -1,7 +1,6 @@
 # 🛍️ Tiki E-Commerce Analytics: End-to-End Pipeline & Business Intelligence
 
-> **Đề tài:** Nghiên cứu Hành vi tiêu dùng & Biến động giá trên sàn TMĐT Tiki  
-> **Học phần:** IS383.1 - Khai phá dữ liệu và Phân tích kinh doanh | **Nhóm 1 - Trường Đại học Thăng Long**
+> **Phạm vi nghiên cứu:** Hành vi tiêu dùng & Biến động giá trên sàn TMĐT Tiki
 
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-4169E1?logo=postgresql&logoColor=white)](https://supabase.com/)
@@ -9,7 +8,7 @@
 [![MinIO](https://img.shields.io/badge/MinIO-Object%20Storage-C72C48?logo=minio&logoColor=white)](https://min.io/)
 [![Cloudflare WARP](https://img.shields.io/badge/Cloudflare%20WARP-SOCKS5%20Proxy-F38020?logo=cloudflare&logoColor=white)](04_orchestration/warp/)
 [![Interactive Dashboard](https://img.shields.io/badge/Web%20Dashboard-SPA%20HTML5%2FJS-007ACC?logo=html5&logoColor=white)](05_dashboard/)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-16%20Passed-brightgreen?logo=pytest&logoColor=white)](tests/)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-23%20Passed-brightgreen?logo=pytest&logoColor=white)](tests/)
 [![Data Contracts](https://img.shields.io/badge/Data%20Contracts-8%20Verified-blue)](02_process_raw_data/validate_silver.py)
 
 Dự án phân tích dữ liệu thương mại điện tử Tiki toàn diện (**End-to-End Analytics Portfolio Project**): Thu thập dữ liệu thô tự động từ Tiki Public API qua **Lá chắn proxy chống chặn IP Cloudflare WARP**, làm sạch & kiểm định chất lượng theo kiến trúc Medallion (Bronze ➔ Silver ➔ Gold), lưu trữ Data Lakehouse (MinIO S3 + Supabase PostgreSQL), điều phối tự động bằng Apache Airflow và trực quan hóa phân tích chiến lược kinh doanh qua **Interactive Web Dashboard SPA** cùng các Analytical Views chuẩn hóa.
@@ -44,7 +43,7 @@ Thương mại điện tử Việt Nam cạnh tranh khốc liệt về **giá b�
 
 ## 2. Phát hiện cốt lõi & Khuyến nghị hành động (Key Insights & Actionable Recommendations)
 
-> *Dựa trên phân tích toàn diện mẫu hơn 50.000 sản phẩm, 3.000 danh mục, 930.000+ lượt đánh giá và chuỗi thời gian giá theo ngày:*
+> *Dựa trên phân tích toàn diện mẫu hơn 50.000 bản ghi sản phẩm, 2.900+ danh mục con, 1.000.000+ lượt đánh giá và chuỗi thời gian giá theo ngày:*
 
 | Chiều phân tích | Phát hiện định lượng cốt lõi (Key Findings) | Đề xuất hành động kinh doanh (Recommendations) |
 |---|---|---|
@@ -198,8 +197,8 @@ erDiagram
 
     FACT_REVIEW {
         bigint review_id PK
-        bigint product_id FK
-        bigint seller_product_id
+        bigint product_id PK, FK
+        bigint seller_product_id PK
         smallint rating
         varchar title
         text content
@@ -214,8 +213,9 @@ erDiagram
 * **`vw_product_performance`**: Tổng hợp hiệu suất toàn diện từng sản phẩm (Giá hiện tại, Giá niêm yết, Lượng bán, Doanh thu ước tính, Tên thương hiệu, Ngành hàng).
 * **`vw_daily_price_analysis`**: Biến động giá theo ngày kèm thông tin sản phẩm, thương hiệu, danh mục.
 * **`vw_review_analysis`**: Chi tiết đánh giá sản phẩm phục vụ phân tích trải nghiệm và sentiment.
-* **`mv_dash_review_stars`**: Materialized View tổng hợp phân bổ 1★-5★ cho từng sản phẩm phục vụ nạp tức thì lên Dashboard.
-* **`mv_dash_review_aspect`**: Tổng hợp tỷ lệ đánh giá tích cực/tiêu cực theo ngành hàng và thương hiệu.
+* **`vw_dash_product`**: View hợp nhất sản phẩm theo snapshot mới nhất, phân nhóm người bán (Tiki Trading / Chính hãng / Thông thường) và giá bán hiện hành cho Web Dashboard.
+* **`mv_dash_review_stars`**: Materialized View tổng hợp phân bổ 1★–5★ cho từng sản phẩm phục vụ nạp tức thì lên Dashboard.
+* **`mv_dash_review_aspect`**: Materialized View đếm số đánh giá tiêu cực (1–2★ có nội dung) theo từng sản phẩm và phân loại vào 7 khía cạnh phàn nàn (Chất lượng, Giao hàng, Đúng mô tả, Đóng gói, Giá cả, CSKH, Chính hãng).
 * **`mv_dash_daily_series`**: Chuỗi thời gian trượt theo ngày phục vụ hiển thị tab Xu hướng (Price Trends & Moving Averages).
 
 ---
@@ -260,7 +260,7 @@ TiKi-Analysic/
 │   └── sql/                       # DDL Views & Lịch làm mới cho Supabase
 │
 ├── notebooks/                     # Jupyter Notebooks nghiên cứu & phân tích chuyên sâu
-├── tests/                         # Bộ 16 Unit Tests kiểm thử chất lượng và tính toàn vẹn
+├── tests/                         # Bộ 23 Unit Tests kiểm thử chất lượng và tính toàn vẹn
 └── README.md                      # Tài liệu tổng quan dự án
 ```
 
@@ -320,7 +320,7 @@ Thư mục [`05_dashboard/`](05_dashboard/) cung cấp giao diện quản trị 
 
 ### Yêu cầu môi trường
 * Mọi hệ điều hành: Windows, Linux hoặc macOS
-* Python 3.10+ (kèm `pandas`, `requests`, `PySocks`, `SQLAlchemy`, `psycopg2-binary`)
+* Python 3.10+ (kèm `pandas`, `requests`, `PySocks`, `SQLAlchemy`, `psycopg2-binary`, `boto3`)
 * Docker Desktop (nếu muốn chạy cụm Airflow, MinIO & WARP)
 * Tài khoản Cloud Database (Supabase PostgreSQL)
 
@@ -335,9 +335,9 @@ python 05_dashboard/build.py
 
 ### 2. Kiểm thử chất lượng tự động & Xác thực Data Contracts
 ```bash
-# 1. Chạy toàn bộ 16 Unit Tests (Kiểm thử logic biến đổi, schema, schedule rules)
+# 1. Chạy toàn bộ 23 Unit Tests (Kiểm thử logic biến đổi, schema, schedule rules, crawler fail-fast, hardening)
 python -m unittest discover -s tests -v
-# Kết quả: 16/16 test cases PASSED
+# Kết quả: 23/23 test cases PASSED
 
 # 2. Kiểm tra 8 Data Contracts tầng Silver (Null check, Range, Composite Key, Date format)
 python 02_process_raw_data/validate_silver.py
@@ -391,6 +391,6 @@ Tầng Silver áp dụng cơ chế xác thực nghiêm ngặt bằng mã băm SH
 * **Business Intelligence & Data Analytics**: Phân tích quy luật Pareto (80/20), Phân tích độ co giãn giảm giá (Discount Elasticity), Phân tích cạnh tranh sàn TMĐT (Buy Box/Best Store Analysis 1P vs 3P), Phân tích Customer Sentiment & Đánh giá khách hàng, Phân tích chuỗi thời gian giá theo mùa vụ (Mega Sale 11/11).
 * **Anti-Ban Network Engineering**: Thiết kế proxy SOCKS5 qua Cloudflare WARP, kiến trúc xoay IP tự động qua WireGuard REST API, xử lý giới hạn tần suất HTTP 429/403, cơ chế khóa đa luồng (Thread-safe Lock & Cooldown Debounce).
 * **Front-end & UI/UX Visualization**: Phát triển Single Page Application (SPA) với HTML5/CSS3/Vanilla JavaScript, xây dựng biểu đồ tương tác thời gian thực (Donut Chart, Bar Chart, Moving Average Line Chart), thiết kế responsive, tối ưu hóa bundle tĩnh không phụ thuộc server nặng.
-* **Data Modeling & SQL**: Thiết kế Star Schema (Fact/Dimension), CTEs, Window Functions (`RANK`, `LAG`, `SUM() OVER()`), Lateral Joins, Materialized Views và cơ chế Refresh tự động bằng `pg_timetable`.
+* **Data Modeling & SQL**: Thiết kế Star Schema (Fact/Dimension), CTEs, Window Functions (`RANK`, `LAG`, `SUM() OVER()`), Lateral Joins, Materialized Views và cơ chế Refresh tự động bằng `pg_cron` (hoặc tự động sau mỗi lượt nạp `push_to_database.py`).
 * **Data Quality & Engineering**: Thiết kế 8 Data Contracts, Kiểm soát Rate-limit (HTTP 429), Dynamic Exponential Backoff, Khử trùng lặp bộ khóa phức hợp (Composite Key Deduplication), Kiến trúc Medallion (Bronze-Silver-Gold) với mã băm SHA-256 caching.
-* **Orchestration & DevOps**: Điều phối luồng dữ liệu tự động với Apache Airflow 2.10.5 (ShortCircuit, TriggerRules, Execution Timeouts, Pools Locking chống race condition), Lưu trữ đối tượng S3 Lakehouse (MinIO), Đóng gói Container với Docker Compose, Tự động hóa CI/CD với GitHub Actions và GitHub Pages.
+* **Orchestration & DevOps**: Điều phối luồng dữ liệu tự động với Apache Airflow 2.10.5 (ShortCircuit, TriggerRules, Execution Timeouts, Pools Locking chống race condition), Lưu trữ đối tượng S3 Lakehouse (MinIO), Đóng gói Container & Healthcheck với Docker Compose.

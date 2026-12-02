@@ -2,7 +2,7 @@
 -- View/MV chỉ-đọc cho dashboard_v2 (chạy 1 lần trong Supabase → SQL Editor)
 -- Không sửa/xóa bảng gốc. Cùng kiểu với vw_daily_price_analysis / vw_review_analysis
 -- (view do postgres sở hữu nên anon đọc được mà không cần mở policy trên bảng gốc).
--- Logic bám sát export_data.ps1 (nguồn CSV) để số liệu giữ nguyên ý nghĩa.
+-- Logic bám sát export_data.py (nguồn CSV) để số liệu giữ nguyên ý nghĩa.
 -- =============================================================================
 
 -- 1) Một dòng / sản phẩm: danh mục, nhóm người bán, giá, đã bán, điểm, thương hiệu, năm lên sàn.

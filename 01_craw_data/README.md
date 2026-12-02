@@ -122,7 +122,7 @@ python 01_craw_data/daily_price/crawl_daily_price.py
 python 01_craw_data/review/crawl_review.py
 ```
 
-> 💡 **Mẹo**: Nếu bạn muốn chạy thủ công trên máy host nhưng vẫn dùng proxy WARP, chỉ cần xuất biến môi trường trước khi chạy:
+> 💡 **Mẹo**: Mặc định container `warp` chỉ mở cổng `1080`/`8000` trong mạng nội bộ Docker (cho các container Airflow). Nếu muốn chạy script thủ công từ máy host qua proxy WARP, hãy publish thêm `ports: ["127.0.0.1:1080:1080", "127.0.0.1:8000:8000"]` cho service `warp` trong `docker-compose.yml`, rồi xuất biến môi trường trước khi chạy:
 > ```bash
 > # Linux/macOS
 > export WARP_PROXY_URL="socks5h://127.0.0.1:1080"

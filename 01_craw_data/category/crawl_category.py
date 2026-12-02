@@ -183,6 +183,7 @@ def crawl_sub_categories():
 
     try:
         with requests.Session() as session:
+            configure_session(session)
             session.headers.update(HEADERS)
             for _, root in df_roots.iterrows():
                 start_count = counter["total"]

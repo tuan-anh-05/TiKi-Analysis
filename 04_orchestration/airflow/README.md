@@ -21,7 +21,6 @@ flowchart TD
 
     subgraph DAG_MONTHLY["DAG 1: tiki_product_monthly (02:00 Ngày 1 Hàng Tháng)"]
         M_Start["Start"] --> M_Crawl["crawl_monthly_product_full<br/>(Quét 100 trang toàn bộ danh mục)<br/>Timeout: 144 Giờ | Retries: 1"]
-        M_Crawl --> M_ExtractEnd["extract_complete"]
     end
 
     subgraph DAG_DAILY["DAG 2: tiki_extract_transform_load (Hằng Ngày: 03h, 09h, 14h, 21h)"]
@@ -42,7 +41,7 @@ flowchart TD
 
     subgraph MUTEX_POOL["Khu Vực Khóa Độc Quyền (Airflow Pool: tiki_sync_pool - Dung lượng: 1 Slot)"]
         direction TB
-        M_ExtractEnd & D_ExtractEnd --> Transform["run_preprocessing<br/>(Làm sạch & SHA-256 Cache)"]
+        M_Crawl & D_ExtractEnd --> Transform["run_preprocessing<br/>(Làm sạch & SHA-256 Cache)"]
         Transform --> Validate["validate_silver_data<br/>(Kiểm tra 8 Data Contracts)"]
         Validate --> Load["load_new_rows_to_supabase<br/>(Nạp gia tăng & Idempotent Upsert)"]
     end
@@ -66,11 +65,11 @@ Tất cả các mốc thời gian đều được cấu hình theo giờ Việt 
 ### 2. DAG `tiki_extract_transform_load` (Pipeline hằng ngày)
 * **Lịch kích hoạt**: `0 3,9,14,21 * * *` (Chạy vào các mốc 03:00, 09:00, 14:00 và 21:00).
 * **Phân bổ khung giờ**:
-  * **03:00 – `crawl_daily_product`**: Quét bổ sung sản phẩm mới xuất hiện. Tự động kiểm tra trạng thái qua `is_monthly_crawl_running()`: nếu DAG monthly đang chạy thì task này sẽ **Skip** để không tranh chấp băng thông/IP.
-  * **09:00 – `crawl_new_reviews`**: Crawl các đánh giá mới phát sinh cho các sản phẩm hiện có.
+  * **03:00 – `crawl_daily_product`**: Quét bổ sung sản phẩm mới xuất hiện. Tự động kiểm tra qua `is_monthly_crawl_running()`: nếu DAG monthly đang chạy thì tự động **Skip**.
+  * **09:00 – `crawl_new_reviews`**: Crawl các đánh giá mới phát sinh cho các sản phẩm hiện có (cũng tự **Skip** khi DAG monthly đang chạy để không xung đột dữ liệu `01_craw_data/product/`).
   * **14:00 – `crawl_daily_price`**: Lượt thu thập biến động giá chính trong ngày.
   * **21:00 – `crawl_daily_price`**: Lượt rà soát cuối ngày, đọc log lỗi của lượt 14h và crawl bù các SKU/biến thể còn thiếu vào cùng tệp lịch sử.
-* **Chuỗi tác vụ sau crawl**: `extract_complete >> run_preprocessing >> validate_silver_data >> load_new_rows_to_supabase`.
+* **Chuỗi tác vụ sau crawl**: `extract_complete >> run_preprocessing >> validate_silver_data >> load_new_rows_to_supabase` (khi DAG monthly đang chạy, `run_preprocessing` tự truyền `TIKI_SKIP_MODULES=product` để luồng giá hằng ngày vẫn chạy bình thường mà không ghi đè dữ liệu product đang crawl dở).
 
 ---
 
@@ -80,12 +79,12 @@ Stack Docker được thiết lập khép kín, tối ưu tài nguyên:
 
 | Service | Image | Vai trò & Cấu hình kỹ thuật |
 |---|---|---|
-| **`warp`** | `tiki-warp:local`<br/>*(Custom build từ `04_orchestration/warp`)* | **Lá chắn chống chặn IP & SOCKS5 Proxy**:<br/>- Khởi tạo daemon `cloudflare-warp` ở chế độ SOCKS5 proxy tại cổng `1080`.<br/>- Cung cấp mini REST API tại cổng `8000` (`POST /rotate`, `GET /status`).<br/>- Cấu hình quyền `cap_add: [NET_ADMIN]` và mount thiết bị `/dev/net/tun`.<br/>- Healthcheck tự động giám sát trạng thái kết nối tới Cloudflare edge. |
-| **`airflow-db`** | `postgres:16` | Cơ sở dữ liệu chuyên biệt lưu trữ metadata, DAG runs, task instances và pools của Airflow. Hoàn toàn tách biệt với Supabase PostgreSQL. |
-| **`minio`** | `quay.io/minio/aistor/minio:latest` | Hệ thống lưu trữ đối tượng tương thích AWS S3. Cung cấp API tại cổng `9000` và giao diện Web Console tại cổng `9001`. |
+| **`warp`** | `tiki-warp:local`<br/>*(Custom build từ `04_orchestration/warp`)* | **Lá chắn chống chặn IP & SOCKS5 Proxy**:<br/>- Khởi tạo daemon `cloudflare-warp` ở chế độ SOCKS5 nội bộ (`127.0.0.1:40000`) và dùng `socat` forward ra `0.0.0.0:1080` cho mạng Docker.<br/>- Cung cấp REST API đa luồng tại cổng `8000` (`GET /health`, `GET /status`, `POST /rotate`, `POST /reset`).<br/>- Cấu hình quyền `cap_add: [NET_ADMIN]` và mount `/dev/net/tun`; healthcheck xác thực kết nối thật qua `/health`. |
+| **`airflow-db`** | `postgres:16` | Cơ sở dữ liệu chuyên biệt lưu trữ metadata, DAG runs, task instances và pools của Airflow. Có `healthcheck` (`pg_isready`) và `restart: unless-stopped`. |
+| **`minio`** | `quay.io/minio/aistor/minio:latest` | Hệ thống lưu trữ đối tượng tương thích AWS S3. Cung cấp API tại cổng `9000`, Web Console tại cổng `9001`, và `healthcheck` qua `/minio/health/live`. |
 | **`airflow-init`** | `tiki-airflow:local`<br/>*(Custom build từ Dockerfile)* | Container khởi tạo: tự động chạy `airflow db migrate`, tạo tài khoản Admin, và thiết lập Airflow Pool `tiki_sync_pool (1 slot)`. |
-| **`airflow-webserver`** | `tiki-airflow:local` | Giao diện quản trị đồ họa Airflow Web UI tại cổng `8080`. Phụ thuộc: `warp` (healthy), `minio` (started), `airflow-init` (completed). |
-| **`airflow-scheduler`** | `tiki-airflow:local` | Trình giám sát và kích hoạt các DAG theo lịch cron. Phụ thuộc: `warp` (healthy), `minio` (started), `airflow-init` (completed). |
+| **`airflow-webserver`** | `tiki-airflow:local` | Giao diện quản trị Airflow Web UI tại cổng `8080` (2 Gunicorn workers, tự xóa file PID cũ khi restart, có `healthcheck` `/health`). Phụ thuộc: `warp` (healthy), `minio` (healthy), `airflow-init` (completed). |
+| **`airflow-scheduler`** | `tiki-airflow:local` | Trình giám sát và kích hoạt các DAG theo lịch cron. Phụ thuộc: `warp` (healthy), `minio` (healthy), `airflow-init` (completed). |
 
 ---
 
@@ -208,7 +207,11 @@ Các giá trị `task` hợp lệ:
 
 Hoặc kích hoạt nhanh qua dòng lệnh terminal:
 ```bash
-docker compose exec airflow-scheduler airflow dags trigger --conf "{\"task\":\"daily_price\"}" tiki_extract_transform_load
+# Linux / macOS / Git Bash
+docker compose exec airflow-scheduler airflow dags trigger --conf '{"task":"daily_price"}' tiki_extract_transform_load
+
+# Windows PowerShell
+docker compose exec airflow-scheduler airflow dags trigger --conf '{\"task\":\"daily_price\"}' tiki_extract_transform_load
 ```
 
 ---
@@ -219,8 +222,8 @@ docker compose exec airflow-scheduler airflow dags trigger --conf "{\"task\":\"d
 # Xem log trực tiếp của proxy WARP (kiểm tra trạng thái kết nối & xoay IP)
 docker compose logs -f warp
 
-# Kiểm tra trạng thái IP hiện tại của container WARP
-docker compose exec warp curl -s http://127.0.0.1:8000/status
+# Kiểm tra trạng thái health và IP hiện tại của container WARP
+docker compose exec warp curl -s http://127.0.0.1:8000/health
 
 # Yêu cầu xoay IP thủ công qua API
 docker compose exec warp curl -X POST http://127.0.0.1:8000/rotate

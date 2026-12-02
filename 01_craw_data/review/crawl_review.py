@@ -243,7 +243,9 @@ def crawl_reviews(project_dir: Path, limit: int | None = None) -> None:
     failed: list[str] = []
     saved_count = 0
     completed = 0
+    consecutive_errors = 0
     stopped = False
+    network_aborted = False
 
     try:
         for row in crawl.itertuples(index=False):
@@ -279,6 +281,7 @@ def crawl_reviews(project_dir: Path, limit: int | None = None) -> None:
                     product_ok = False
                     break
 
+                consecutive_errors = 0
                 items = data.get("data") or []
                 for review in items:
                     review_id = review.get("id")
@@ -316,6 +319,15 @@ def crawl_reviews(project_dir: Path, limit: int | None = None) -> None:
             if product_ok:
                 buffer.extend(product_reviews)
                 completed += 1
+            else:
+                consecutive_errors += 1
+                if consecutive_errors >= 15:
+                    print(
+                        f"[LỖI NGHIÊM TRỌNG] {consecutive_errors} sản phẩm liên tiếp lỗi kết nối/API "
+                        "(nghi lỗi mạng/proxy WARP); dừng sớm."
+                    )
+                    network_aborted = True
+                    break
 
             if completed and completed % SAVE_EVERY_N == 0:
                 saved_count += append_new_reviews(buffer, review_file, existing_keys)
@@ -325,12 +337,17 @@ def crawl_reviews(project_dir: Path, limit: int | None = None) -> None:
         saved_count += append_new_reviews(buffer, review_file, existing_keys)
         session.close()
 
-    print("Crawl bị dừng do bị chặn." if stopped else "Crawl hoàn tất.")
+    if stopped:
+        print("Crawl bị dừng do bị chặn.")
+    elif network_aborted:
+        print("Crawl bị dừng sớm do lỗi mạng/proxy liên tiếp.")
+    else:
+        print("Crawl hoàn tất.")
     print(f"Sản phẩm crawl xong: {completed:,}/{len(crawl):,}")
     print(f"Review mới đã nối: {saved_count:,}")
     print(f"Sản phẩm lỗi: {len(failed):,}")
     print(f"File: {review_file}")
-    if stopped:
+    if stopped or network_aborted or (len(crawl) > 0 and completed == 0 and len(failed) > 0):
         sys.exit(1)
 
 

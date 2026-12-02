@@ -109,8 +109,8 @@ def export_data_supabase():
 
         p_flat.extend([
             cat_idx[cid],
-            int(r.get("seller_group") or 2),
-            round(float(r.get("seller_price") or -1)),
+            int(r["seller_group"]) if r.get("seller_group") is not None else 2,
+            round(float(r["seller_price"])) if r.get("seller_price") is not None else -1,
             sold,
             round(ra, 1),
             int(rc),

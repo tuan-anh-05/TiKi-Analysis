@@ -34,6 +34,17 @@ TASK_SYNC_ROOTS = {
     "push": ("02_process_raw_data",),
     "bootstrap": ("01_craw_data", "02_process_raw_data"),
 }
+TASK_UPLOAD_ROOTS = {
+    **TASK_SYNC_ROOTS,
+    # Review only reads product inputs; never upload product CSVs from review task.
+    "review": ("01_craw_data/review",),
+}
+
+
+def skipped_bronze_prefixes() -> tuple[str, ...]:
+    raw = os.environ.get("TIKI_SKIP_MODULES", "")
+    modules = [item.strip() for item in raw.split(",") if item.strip()]
+    return tuple(f"01_craw_data/{mod}/" for mod in modules)
 
 
 def client():
@@ -68,7 +79,7 @@ def ensure_bucket(s3) -> None:
 
 
 def tracked_paths(task_name: str):
-    roots = TASK_SYNC_ROOTS[task_name]
+    roots = TASK_UPLOAD_ROOTS[task_name]
     for folder in roots:
         root = DATA_ROOT / folder
         if root.exists():
@@ -115,6 +126,7 @@ def sha256(path: Path) -> str:
 def download_current(s3, task_name: str) -> None:
     """MinIO current objects take precedence over the Git bootstrap copy."""
     relevant = TASK_SYNC_ROOTS[task_name]
+    skip_bronze = skipped_bronze_prefixes() if task_name == "preprocess" else ()
     should_download_state = task_name in {"push", "bootstrap"}
     paginator = s3.get_paginator("list_objects_v2")
     for page in paginator.paginate(Bucket=BUCKET, Prefix="current/"):
@@ -123,6 +135,8 @@ def download_current(s3, task_name: str) -> None:
             suffix = key.removeprefix("current/")
             if suffix.startswith("bronze/"):
                 relative = f"01_craw_data/{suffix.removeprefix('bronze/')}"
+                if any(relative.startswith(prefix) for prefix in skip_bronze):
+                    continue
                 if not any(relative.startswith(root + "/") for root in relevant):
                     continue
             elif suffix.startswith("silver/"):
