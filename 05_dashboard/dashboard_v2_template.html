@@ -61,7 +61,7 @@ button, select, input { font-family: inherit; }
 .tools .reset svg { width: 14px; height: 14px; stroke: currentColor; }
 .filters { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96); backdrop-filter: blur(4px);
            border-bottom: 1px solid var(--line); padding: 14px 28px 12px; }
-.frow { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+.frow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .f { display: flex; flex-direction: column; gap: 4px; }
 .f span { font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .f select, .f input { height: 36px; border: 1px solid #C9D2DE; border-radius: 8px; padding: 0 10px; font-size: 13px; color: var(--ink); background: #fff; }
@@ -74,13 +74,23 @@ button, select, input { font-family: inherit; }
 .phead h1 { margin: 4px 0 2px; font-size: 24px; line-height: 1.25; }
 .phead p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
 
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.kpi { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+/* Mỗi ô chiếm 3 hàng (nhãn / số / ghi chú) dùng chung với các ô cùng hàng → nhãn 2 dòng không làm lệch số */
+.kpi { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 12px 14px; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 3px; align-content: start; margin-bottom: 12px; }
 .kpi .l { font-size: 12px; font-weight: 600; color: var(--muted); }
 .kpi .v { font-size: 25px; font-weight: 700; line-height: 1.15; }
 .kpi .n { font-size: 11.5px; color: var(--muted); }
 .kpi.bad { background: var(--bad-l); border-color: #F6C9C2; }
 .kpi.bad .v { color: var(--bad); }
+/* Thẻ xu hướng: giá trị tuần cuối, thay đổi so với tuần đầu, đường mini và kết luận ngắn */
+.tcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.tcard { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.tcard .tl { font-size: 12px; font-weight: 600; color: var(--muted); }
+.tcard .tv { font-size: 25px; font-weight: 700; line-height: 1.15; }
+.tcard .td { font-size: 12.5px; color: var(--ink-2); }
+.tcard .td b.up, .tcard .td b.dn { color: var(--bar); }
+.tcard .td b.fl { color: var(--muted); }
+.tcard .tb { font-size: 12px; font-weight: 700; color: var(--ink-2); }
 
 .insight { border-radius: 12px; padding: 14px 18px; background: #EEF5FF; border: 1px solid #CFE0F7; display: grid; grid-template-columns: 28px 1fr; gap: 4px 10px; }
 .insight.neg { background: var(--bad-l); border-color: #F6C9C2; }
@@ -174,6 +184,13 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--card); }
 .kv b { color: var(--ink); }
 .track { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .track div { height: 8px; }
+.tt { fill: transparent; }
+.tt:hover { fill: rgba(47,107,255,.08); }
+.ttip { position: fixed; z-index: 99; display: none; pointer-events: none; background: #fff; color: #1B2430; border: 1px solid #D5DBE5; border-radius: 8px; box-shadow: 0 6px 20px rgba(20,30,50,.18); padding: 8px 10px; font-size: 12px; min-width: 170px; }
+.ttip .tth { font-weight: 700; margin-bottom: 4px; }
+.ttip div:not(.tth) { display: flex; align-items: center; gap: 6px; line-height: 1.7; }
+.ttip i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.ttip b { margin-left: auto; padding-left: 14px; }
 .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--ink-2); flex-wrap: wrap; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .days { font-weight: 700; color: var(--bar); }
@@ -206,6 +223,18 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--card); }
 .more { align-self: center; margin-top: 2px; border: 1px solid var(--line); background: #fff; color: var(--bar); font-weight: 600; font-size: 12.5px;
         border-radius: 999px; padding: 6px 16px; cursor: pointer; }
 .more:hover { background: #EEF5FF; }
+/* Khung chi tiết trượt từ cạnh phải màn hình */
+.drawer-ov { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(15,23,42,.35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; }
+.drawer-ov.open { opacity: 1; pointer-events: auto; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 94vw); background: #fff; box-shadow: -8px 0 28px rgba(15,23,42,.18);
+  transform: translateX(100%); transition: transform .22s; z-index: 41; display: flex; flex-direction: column; }
+.drawer.open { transform: none; }
+.drawer .dh2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.drawer .dh2 h2 { margin: 0; font-size: 15px; }
+.drawer .dh2 button { border: 1px solid var(--line); background: #fff; border-radius: 8px; width: 32px; height: 32px; cursor: pointer; font-size: 16px; color: var(--muted); }
+.drawer .dh2 button:hover { background: #EEF5FF; }
+.drawer .dbody { padding: 16px 20px; overflow: auto; flex: 1; }
+.drawer .pname { max-width: 230px; }
 
 /* thanh hai phía (hệ số r) */
 .dv { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
@@ -334,7 +363,7 @@ table.hm { border-collapse: separate; border-spacing: 5px; }
     <nav class="nav" id="nav" aria-label="Trang"></nav>
 
     <div class="foot">
-      Tiki.vn · 10/2026 · Không gồm Voucher
+      Tiki.vn · 10–11/2026
     </div>
   </aside>
 
@@ -342,6 +371,8 @@ table.hm { border-collapse: separate; border-spacing: 5px; }
   <main class="main" id="main">
     <div class="filters">
       <div class="frow">
+        <label class="f" id="fMonthBox" style="display:none"><span>Tháng</span><select id="fMonth"></select></label>
+        <label class="f" id="fDayBox" style="display:none"><span>Ngày</span><select id="fDay"></select></label>
         <label class="f"><span>Danh mục</span><select id="fCat"></select></label>
         <label class="f"><span>Người bán</span><select id="fGrp"></select></label>
         <label class="f"><span>Giá</span><select id="fPb"></select></label>
@@ -363,12 +394,18 @@ table.hm { border-collapse: separate; border-spacing: 5px; }
   </main>
 </div>
 
+<div class="drawer-ov" id="drawerOv"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-label="Chi tiết">
+  <div class="dh2"><h2 id="drawerTitle"></h2><button type="button" id="drawerClose" aria-label="Đóng">✕</button></div>
+  <div class="dbody" id="drawerBody"></div>
+</aside>
+
 <script id="data" type="application/json">__DATA__</script>
 <script>
 /* =====================================================================
    1. NẠP DỮ LIỆU (đã loại Voucher)
-   p: [danh mục, nhóm người bán, giá, đã bán, điểm, lượt đánh giá, thương hiệu, năm lên sàn] × SP
-   d: [chỉ số SP, % giảm giá ngày mới nhất, lượt bán tăng trong kỳ (-1 = thiếu), hết hàng] × SP có giá hằng ngày
+   p: [danh mục, nhóm người bán, giá, đã bán, điểm, lượt đánh giá, thương hiệu, năm lên sàn] × 41.983 SP
+   d: [chỉ số SP, % giảm giá 21/10, lượt bán tăng 18→21/10 (-1 = thiếu), hết hàng] × SP có giá hằng ngày
    ===================================================================== */
 const RAW = JSON.parse(document.getElementById('data').textContent);
 const GROUPS = ['Tiki Trading', 'Gian hàng chính hãng', 'Người bán thông thường'];
@@ -406,9 +443,32 @@ if (HAS_SERIES) for (let k = 0; k < RAW.dy.length; k += ND + 1) {
   for (let i = ND - WIN; i < ND; i++) if (sr[i] >= 0) { const u = unpackDay(sr[i]); if (u.sold >= 0) { s += u.sold; c++; } }
   o.dl = c >= Math.ceil(WIN * 0.6) ? s * WIN / c : -1;   // lượt bán quy về WIN ngày gần nhất; -1 = thiếu dữ liệu
 }
+// Ngày đang chọn ở trang Xu hướng (chỉ số trong chuỗi theo ngày): mặc định 11/11, nếu dữ liệu không có thì ngày kề cuối
+const EVT_NAMES = { '2026-11-11': 'Ngày đôi', '2026-11-27': 'Black Friday' };   // tên sự kiện không kèm số ngày để tránh lặp với ngày đang hiển thị
+const isoKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function trSelDay() {
+  if (!HAS_SERIES) return -1;
+  let def = -1; for (let i = 0; i < ND; i++) { const d = dayDate(i); if (d.getMonth() === 10 && d.getDate() === 11) { def = i; break; } }
+  if (def < 0) def = Math.max(1, ND - 2);
+  return state.trDay >= 1 && state.trDay < ND ? state.trDay : def;
+}
 const HAS_ASP = Array.isArray(RAW.asp) && RAW.asp.length > 0;
 if (HAS_ASP) for (let k = 0; k < RAW.asp.length; k += 9) ALL[RAW.asp[k]].as = RAW.asp.slice(k + 1, k + 9);
-const lastDateTxt = HAS_SERIES ? dayTxt(ND - 1, true) : new Date().toLocaleDateString('vi-VN');
+// pm + mo: số liệu sản phẩm ở THÁNG ĐẦU (mo.prev) — pm = [chỉ số SP, đã bán, điểm, lượt đánh giá]; số "hiện tại" là của tháng mới nhất (mo.cur).
+// Đây là số TÍCH LŨY tại thời điểm chụp cuối mỗi tháng. Sản phẩm mới lên sàn sau tháng đầu không có số của tháng đầu (has0 = false).
+const HAS_MONTH = !!(RAW.mo && Array.isArray(RAW.pm) && RAW.pm.length);
+if (HAS_MONTH) {
+  for (const x of ALL) { x.cur = [x.s, x.r, x.n]; x.has0 = false; }
+  for (let k = 0; k < RAW.pm.length; k += 4) { const o = ALL[RAW.pm[k]]; o.has0 = true; o.prev = [RAW.pm[k + 1], RAW.pm[k + 2], RAW.pm[k + 3]]; }
+}
+const monthName = ym => 'Tháng ' + (+ym.slice(5, 7)) + '/' + ym.slice(0, 4);
+const monthYm = () => HAS_MONTH ? (state.month === 'prev' ? RAW.mo.prev : RAW.mo.cur) : '';
+// Đổi tháng đang xem: gán lại đã bán / điểm / lượt đánh giá theo snapshot của tháng đó
+function applyMonth() {
+  if (!HAS_MONTH) return;
+  const k = state.month === 'prev' ? 'prev' : 'cur';
+  for (const x of ALL) { const v = x[k]; if (v) { x.s = v[0]; x.r = v[1]; x.n = v[2]; } }
+}
 
 /* =====================================================================
    2. TRẠNG THÁI & TIỆN ÍCH
@@ -422,7 +482,7 @@ const PAGES = [
 ];
 const hashPage = location.hash.slice(1);
 const state = { page: PAGES.some(p => p.id === hashPage) ? hashPage : 'ov',
-                cat: -1, grp: -1, pb: -1, brand: '', topn: 10, pareto: 80, sortKey: 's', sortDir: -1, catAll: false, expand: {}, donut: 's', sellerMetric: 'sP', lowTab: 'g', lowMetric: 'n', trendMetric: 's' };
+                drawer: '', trDay: -1, month: 'cur', cat: -1, grp: -1, pb: -1, brand: '', topn: 10, pareto: 80, sortKey: 's', sortDir: -1, catAll: false, expand: {}, donut: 's', sellerMetric: 'sP', lowTab: 'g', lowMetric: 'n', lowDim: 'c', trendMetric: 'p', discMetric: 'p' };
 
 const fmt = (v, d = 0) => (isFinite(v) ? v : 0).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (v, d = 1) => fmt(v, d) + '%';
@@ -444,14 +504,14 @@ const rTxt = r => isNaN(r) ? '—' : r.toFixed(2).replace('.', ',');
 
 function filtered() {
   const bi = state.brand ? RAW.brands.indexOf(state.brand) : -1;
-  return ALL.filter(x => (state.cat < 0 || x.c === state.cat) && (state.grp < 0 || x.g === state.grp) &&
+  return ALL.filter(x => (!HAS_MONTH || state.month !== 'prev' || state.page === 'tr' || x.has0) && (state.cat < 0 || x.c === state.cat) && (state.grp < 0 || x.g === state.grp) &&
                          (state.pb < 0 || x.pb === state.pb) && (!state.brand || x.b === bi));
 }
 
 /* ---------- khối giao diện dùng chung ---------- */
 const ICON_BULB = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>';
 const ICON_WARN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
-const head = (eyebrow, h, p, neg) => `<div class="phead ${neg ? 'neg' : ''}"><div style="display:flex;align-items:center;gap:10px;margin-bottom:2px"><span class="eyebrow">${eyebrow}</span><span style="font-size:11.5px;font-weight:600;color:var(--muted);background:var(--line-2);padding:2px 10px;border-radius:12px;display:inline-flex;align-items:center;gap:4px">📅 Cập nhật: <b style="color:var(--ink)">${lastDateTxt}</b></span></div><h1>${h}</h1></div>`;
+const head = (eyebrow, h, p, neg) => `<div class="phead ${neg ? 'neg' : ''}"><div class="eyebrow">${eyebrow}</div><h1>${h}</h1></div>`;
 const kpiRow = items => `<div class="kpis">${items.map(([l, v, n, bad]) => `<div class="kpi ${bad ? 'bad' : ''}"><span class="l">${l}</span><span class="v">${v}</span><span class="n">${n || ''}</span></div>`).join('')}</div>`;
 const insight = (title, items, neg) => `<div class="insight ${neg ? 'neg' : ''}"><div class="ic">${neg ? ICON_WARN : ICON_BULB}</div><h3>${title}</h3><ul>${items.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
 const card = (title, tagHtml, body, cls = '') => `<section class="card ${cls}"><div class="ct"><h2>${title}</h2>${tagHtml || ''}</div>${body}</section>`;
@@ -488,6 +548,63 @@ function paretoNeed(arr, target) {
   let c = 0; for (let i = 0; i < s.length; i++) { c += s[i]; if (c >= target / 100 * tot) return [i + 1, (i + 1) / s.length * 100]; }
   return [s.length, 100];
 }
+// Các sản phẩm bán chạy nhất cộng dồn đến đủ target% lượng bán, gom theo danh mục: { n: số sản phẩm của nhóm, rows: [{ c, name, n, s }] xếp giảm dần theo n }
+function paretoByCat(arr, target) {
+  const s = arr.slice().sort((a, b) => b.s - a.s), tot = sumBy(s, x => x.s), m = new Map(); let c = 0, n = 0;
+  if (tot) for (const x of s) {
+    c += x.s; n++;
+    const o = m.get(x.c) || { c: x.c, name: RAW.cats[x.c], n: 0, s: 0 }; o.n++; o.s += x.s; m.set(x.c, o);
+    if (c >= target / 100 * tot) break;
+  }
+  return { n, rows: [...m.values()].sort((a, b) => b.n - a.n) };
+}
+// Danh mục xếp theo giá trị (doanh thu ước tính) giảm dần, cộng dồn đến đủ target%. inn = danh mục nằm trong nhóm tạo đủ ngưỡng.
+function paretoByValue(cats, target) {
+  const s = cats.slice().sort((a, b) => b.rev - a.rev), tot = sumBy(s, c => c.rev) || 1; let run = 0, n = 0, done = false;
+  const rows = s.map(c => { run += c.rev; const o = { c: c.c, name: c.name, rev: c.rev, share: c.rev / tot * 100, cum: run / tot * 100, inn: !done };
+    if (!done) { n++; if (run >= target / 100 * tot) done = true; } return o; });
+  return { n, total: s.length, cum: n ? rows[n - 1].cum : 0, rows };
+}
+
+// Nội dung khung chi tiết bên phải (trang Thị trường): bảng đầy đủ của hai thẻ tập trung, theo ngưỡng hiện tại
+const DRAWERS = {};   // nội dung khung chi tiết do từng trang tự dựng khi vẽ (trang Đánh giá)
+function drawerContent(arr) {
+  if (DRAWERS[state.drawer]) return DRAWERS[state.drawer];
+  const cats = catTable(arr), p = state.pareto;
+  if (state.drawer === 'cat') {
+    const pc = paretoByCat(arr, p), sp = new Map(cats.map(c => [c.c, c.sp]));
+    return { title: `${p}% lượng bán tập trung ở danh mục nào`,
+      html: `<div class="note" style="margin:0 0 10px">${fmt(pc.n)} sản phẩm bán chạy nhất tạo ra ${p}% lượng bán, thuộc ${pc.rows.length} danh mục.</div>` + table([
+        { h: 'Danh mục', f: r => esc(r.name) }, { h: 'Sản phẩm trong nhóm', f: r => fmt(r.n), r: 1 },
+        { h: '% nhóm', f: r => pct(r.n / (pc.n || 1) * 100, 1), r: 1 }, { h: '% sản phẩm của danh mục', f: r => pct(r.n / (sp.get(r.c) || 1) * 100, 2), r: 1 }], pc.rows) };
+  }
+  if (state.drawer === 'val') {
+    const pv = paretoByValue(cats, p);
+    return { title: `${p}% giá trị tập trung ở danh mục nào`,
+      html: `<div class="note" style="margin:0 0 10px">${pv.n} / ${pv.total} danh mục tạo ra ${pct(pv.cum)} doanh thu ước tính (giá × đã bán). Dòng đậm là nhóm đạt ngưỡng ${p}%.</div>` + table([
+        { h: 'Danh mục', f: r => esc(r.name) }, { h: 'Doanh thu ước tính', f: r => money(r.rev), r: 1 },
+        { h: '% tổng', f: r => pct(r.share, 1), r: 1 }, { h: 'Cộng dồn', f: r => pct(r.cum, 1), r: 1 }], pv.rows,
+        { rowAttr: r => r.inn ? 'style="font-weight:700"' : 'style="color:var(--muted)"' }) };
+  }
+  if (state.drawer === 'sell') {
+    const { rows } = sellData();
+    return { title: 'Giá Tiki Trading so với người bán khác, theo danh mục',
+      html: `<div class="note" style="margin:0 0 10px">Mỗi sản phẩm so giá thấp nhất của người bán khác với giá Tiki Trading. Chênh lệch dương: người bán khác đắt hơn. Chỉ gồm danh mục có từ 10 sản phẩm so sánh.</div>` + table([
+        { h: 'Danh mục', f: r => esc(r.n) }, { h: 'Sản phẩm', f: r => fmt(r.np), r: 1 },
+        { h: 'Rẻ hơn', f: r => pct(r.ch / (r.np || 1) * 100, 0), r: 1 }, { h: 'Đắt hơn', f: r => pct(r.de / (r.np || 1) * 100, 0), r: 1 },
+        { h: 'Chênh lệch', f: r => `<b>${sgp(r.g)}</b>`, r: 1 }], rows) };
+  }
+  return null;
+}
+function renderDrawer(arr) {
+  if ({ cat: 'mk', val: 'mk', sell: 'bh', trust: 'rv', rvlow: 'rv', rvcat: 'rv', rvbrand: 'rv', rvhot: 'rv', tr11: 'tr', trwk: 'tr' }[state.drawer] !== state.page) state.drawer = '';
+  const c = state.drawer ? drawerContent(arr) : null, d = document.getElementById('drawer'), ov = document.getElementById('drawerOv');
+  d.classList.toggle('open', !!c); ov.classList.toggle('open', !!c);
+  if (!c) return;
+  document.getElementById('drawerTitle').textContent = c.title; document.getElementById('drawerBody').innerHTML = c.html;
+}
+function closeDrawer() { state.drawer = ''; render(); }
+
 function bandShares(arr) {
   const tot = sumBy(arr, x => x.s) || 1, totRev = sumBy(arr, x => x.pr > 0 ? x.pr * x.s : 0) || 1, n = arr.length || 1;
   return PBANDS.map((l, b) => { const g = arr.filter(x => x.pb === b);
@@ -495,17 +612,18 @@ function bandShares(arr) {
 }
 const REV_BANDS = [['0', 0, 1], ['1–9', 1, 10], ['10–49', 10, 50], ['50–199', 50, 200], ['200+', 200, Infinity]];
 const RATE_BANDS = [['< 3★', 0, 3], ['3–4★', 3, 4], ['4–4,5★', 4, 4.5], ['4,5–4,8★', 4.5, 4.8], ['4,8–5★', 4.8, 5.01]];
-const DISC_BANDS = [['Không giảm', 0, 0.5], ['1–10%', 0.5, 10.5], ['11–20%', 10.5, 20.5], ['21–30%', 20.5, 30.5], ['> 30%', 30.5, 1000]];
+const DISC_BANDS = [['Không giảm', 0, 0.5], ['1–10%', 0.5, 10.5], ['11–20%', 10.5, 20.5], ['21–30%', 20.5, 30.5], ['31–50%', 30.5, 50.5], ['> 50%', 50.5, 1000]];
 // Có chuỗi theo ngày: tính theo từng sản phẩm-ngày (mức giảm giá của ngày đó so với việc có bán trong chính ngày đó)
 function dayBands(arr) {
-  const acc = DISC_BANDS.map(() => ({ n: 0, s: 0 }));
+  const acc = DISC_BANDS.map(() => ({ n: 0, s: 0, v: 0 }));
   for (const x of arr) if (x.sr) for (let i = 1; i < ND; i++) {
     if (x.sr[i] < 0) continue;
     const u = unpackDay(x.sr[i]); if (u.sold < 0) continue;
     const b = DISC_BANDS.findIndex(([, lo, hi]) => u.disc >= lo && u.disc < hi);
-    if (b >= 0) { acc[b].n++; if (u.sold > 0) acc[b].s++; }
+    if (b >= 0) { acc[b].n++; if (u.sold > 0) { acc[b].s++; acc[b].v += u.sold; } }
   }
-  return DISC_BANDS.map(([l], b) => ({ l, n: acc[b].n, sellP: acc[b].n ? acc[b].s / acc[b].n * 100 : 0 }));
+  // sellP: % sản phẩm-ngày có bán; avg: lượt bán trung bình mỗi sản phẩm-ngày (đo sản lượng, không chỉ có/không bán)
+  return DISC_BANDS.map(([l], b) => ({ l, n: acc[b].n, sellP: acc[b].n ? acc[b].s / acc[b].n * 100 : 0, avg: acc[b].n ? acc[b].v / acc[b].n : 0 }));
 }
 function discountStats(arr) {
   const d = arr.filter(x => x.disc !== undefined);
@@ -537,17 +655,24 @@ function pageOverview(arr) {
   const worst = catTable(arr).filter(c => c.rated >= 30).sort((a, b) => b.lowP - a.lowP)[0];
   const ds = discountStats(arr); const b0 = ds.bands[0].sellP, b3 = ds.bands[3].sellP;
   const tikiMed = median(arr.filter(x => x.g === 0).map(x => x.s)), thMed = median(arr.filter(x => x.g === 2).map(x => x.s));
+  // So với tháng trước: chỉ khi đang xem tháng mới nhất và sản phẩm có số của cả hai tháng
+  const inCur = HAS_MONTH && state.month === 'cur', both = inCur ? arr.filter(x => x.has0) : [];
+  // Bán thêm trong tháng = lượng bán tháng này − lượng bán tháng trước (cùng bộ lọc); chính là hiệu của hai ô "Lượng bán" ở hai tháng
+  const soldNow = sumBy(arr, x => inCur ? x.cur[0] : 0), soldPrev = sumBy(both, x => x.prev[0]), soldAdd = soldNow - soldPrev;
+  const rateNow = wRating(both.map(x => ({ r: x.cur[1], n: x.cur[2] }))), ratePrev = wRating(both.map(x => ({ r: x.prev[1], n: x.prev[2] })));
+  const promo = monthPromo(arr);
+  const cmpName = inCur ? monthName(RAW.mo.prev).toLowerCase() : '';
 
-  const dc = (no, q, facts, act, page, neg) => `<div class="decide ${neg ? 'neg' : ''}">
+  const dc =(no, q, facts, act, page, neg) => `<div class="decide ${neg ? 'neg' : ''}">
       <div class="dh"><span class="no">${no}</span><h2>${q}</h2></div>
-      <ul>${facts.map(f => `<li>${f}</li>`).join('')}</ul>
+      <ul>${facts.filter(Boolean).map(f => `<li>${f}</li>`).join('')}</ul>
       <div class="dsec">Đề xuất</div><div class="do">${act}</div>
       <button type="button" class="go" data-go="${page}">Xem chi tiết →</button></div>`;
 
-  return head('Tổng quan', 'Bảng quyết định cho người bán', 'Bốn câu hỏi người bán cần trả lời trước khi kinh doanh trên Tiki. Mỗi thẻ tóm tắt câu trả lời từ dữ liệu và việc nên làm.') +
-    kpiRow([['Sản phẩm', fmt(arr.length)], ['Lượng bán', big(tot)],
+  return kpiRow([['Sản phẩm', fmt(arr.length)], ['Lượng bán', big(tot)],
             ['Doanh thu ước tính', fmt(sumBy(arr, x => x.pr > 0 ? x.pr * x.s : 0) / 1e9) + ' tỷ', 'đồng'],
-            ['Điểm TB sản phẩm', fmt(wRating(arr), 2) + ' ★'], ['Có đánh giá', pct(rated.length / (arr.length || 1) * 100)]]) +
+            ['Điểm TB sản phẩm', fmt(wRating(arr), 2) + ' ★'], ['Có đánh giá', pct(rated.length / (arr.length || 1) * 100)],
+            ...(inCur ? [['Bán thêm trong ' + monthName(RAW.mo.cur).toLowerCase(), big(soldAdd)]] : [])]) +
     `<div class="grid2">
       ${dc('01', 'Ngành hàng & mức giá chủ lực', [
         cats[0] ? `Danh mục bán nhiều nhất: <b>${esc(cats[0].name)}</b> (${pct(cats[0].share)} lượng bán)` : 'Không có dữ liệu',
@@ -562,13 +687,14 @@ function pageOverview(arr) {
       ${dc('03', 'Vấn đề cần khắc phục', [
         `<b>${pct(low.length / (rated.length || 1) * 100)}</b> sản phẩm có đánh giá bị chấm điểm TB dưới 4★ (${fmt(low.length)} sản phẩm)`,
         `<b>${fmt(hot.length)}</b> sản phẩm có từ 10 đánh giá đang bị chấm điểm TB dưới 4★`,
+        inCur ? `Điểm TB sản phẩm <b>${fmt(rateNow, 2)}★</b>, ảnh chụp ${cmpName} là ${fmt(ratePrev, 2)}★` : '',
         worstStar ? `Danh mục có nhiều đánh giá 1–2★ nhất: <b>${esc(worstStar.name)}</b> (${fmt(worstStar.lo)} lượt)`
           : worst ? `Danh mục có tỷ lệ điểm thấp cao nhất: <b>${esc(worst.name)}</b> (${pct(worst.lowP)})` : ''],
         `Rà soát ngay các sản phẩm <b>bán chạy nhưng điểm thấp</b>, vì mỗi đánh giá xấu làm giảm khả năng được chọn của người mua sau.`, 'rv', true)}
       ${dc('04', 'Kế hoạch khuyến mãi', [
         ds.valid.length ? `Sản phẩm giảm 21–30% có tỷ lệ bán ra <b>${pct(b3)}</b>, sản phẩm không giảm chỉ <b>${pct(b0)}</b>` : 'Danh mục đang chọn chưa có dữ liệu giá hằng ngày',
-        ds.d.length ? `${pct(ds.discP)} sản phẩm đang giảm giá · ${pct(ds.oosP)} sản phẩm hết hàng` : '',
-        'Mốc khuyến mãi gần nhất: Black Friday (27/11)'],
+        ds.d.length ? `${pct(ds.discP)} sản phẩm đang giảm giá` : '',
+        promo || 'Mốc khuyến mãi gần nhất: Black Friday (27/11)'],
         'Chuẩn bị mức giảm <b>21–30%</b> và đủ tồn kho cho các ngày khuyến mãi sắp tới.', 'tr')}
     </div>`;
 }
@@ -582,7 +708,6 @@ function pageMarket(arr) {
   const [need, needP] = paretoNeed(arr, state.pareto);
   const [n80, p80] = paretoNeed(arr, 80);
   const zeroP = arr.filter(x => x.s === 0).length / (arr.length || 1) * 100;
-  const topCats = byS.slice(0, state.topn);
 
   const sorted = cats.slice().sort((a, b) => state.sortDir * ((a[state.sortKey] > b[state.sortKey]) - (a[state.sortKey] < b[state.sortKey])));
   // Bảng chi tiết: mặc định hiện 8 dòng, bấm nút để xem hết
@@ -591,39 +716,39 @@ function pageMarket(arr) {
   const catToggle = sorted.length > CAT_ROWS ? `<button type="button" class="more" data-toggle="cat">${state.catAll ? 'Thu gọn ▴' : `Xem tất cả ${sorted.length} danh mục ▾`}</button>` : '';
   const brandAgg = new Map();
   for (const x of arr) { let o = brandAgg.get(x.b); if (!o) { o = { name: RAW.brands[x.b], sp: 0, s: 0, list: [] }; brandAgg.set(x.b, o); } o.sp++; o.s += x.s; o.list.push(x); }
-  const brands = [...brandAgg.values()].filter(b => b.name !== 'OEM').sort((a, b) => b.s - a.s).slice(0, state.topn);
-  const prods = arr.filter(x => x.name).sort((a, b) => b.s - a.s).slice(0, state.topn);
-  const thresholds = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95].map(t => [t, ...paretoNeed(arr, t)]);
-  const maxP = Math.max(...thresholds.map(t => t[2]), 0.01);
+  const brAll = [...brandAgg.values()].filter(b => b.name !== 'OEM').sort((a, b) => b.s - a.s), brands = brAll.slice(0, state.topn);
+  // Bao nhiêu thương hiệu (không gồm OEM) tạo ra 80% lượng bán của nhóm có thương hiệu
+  const brTot = sumBy(brAll, b => b.s) || 1; let brC = 0, bn80 = 0; for (const b of brAll) { brC += b.s; bn80++; if (brC >= 0.8 * brTot) break; }
+  // Hai thẻ tập trung dùng chung ngưỡng state.pareto: (1) nhóm sản phẩm bán chạy nhất tạo đủ ngưỡng % lượng bán nằm ở danh mục nào,
+  // (2) danh mục nào tạo đủ ngưỡng % giá trị (doanh thu ước tính = giá × đã bán). Thẻ chỉ hiện 3 dòng đầu; bảng đầy đủ mở ở khung bên phải.
+  const pcat = paretoByCat(arr, state.pareto), pval = paretoByValue(cats, state.pareto);
+  const pcatTop = pcat.rows.slice(0, 3).map(o => ({ label: o.name, v: o.n, t: fmt(o.n) + ' sản phẩm', s: pct(o.n / (pcat.n || 1) * 100, 0) + ' nhóm', click: o.c }));
+  const pvalTop = pval.rows.slice(0, 3).map(r => ({ label: r.name, v: r.rev, t: money(r.rev), s: 'Cộng dồn ' + pct(r.cum), click: r.c }));
 
   return head('01 · Thị trường', 'Ngành hàng & mức giá chủ lực', 'Danh mục, mức giá và sản phẩm nào đang được mua nhiều nhất; lượng mua tập trung hay trải đều.') +
-    kpiRow([['Nhóm 80%', pct(p80, 2), 'sản phẩm tạo 80% lượng bán'], ['Chưa bán', pct(zeroP), 'sản phẩm chưa phát sinh lượt bán', zeroP > 30]]) +
+    kpiRow([['Thương hiệu tạo 80%', brAll.length ? pct(bn80 / brAll.length * 100, 2) : '—', `${fmt(bn80)} / ${fmt(brAll.length)} thương hiệu (không gồm OEM) tạo 80% lượng bán`], ['Chưa bán', pct(zeroP), 'sản phẩm chưa phát sinh lượt bán', zeroP > 30]]) +
     `<div class="grid2">
-      ${card(`Top ${state.topn} danh mục theo lượng bán`, '', rankTable(topCats.map(c => ({
-        name: c.name, sub: `${fmt(c.sp)} sản phẩm${c.wn ? ' · ' + fmt(c.rating, 2) + '★' : ''}`,
-        vals: [big(c.s), pct(c.share)], attr: `data-cat="${c.c}" title="Bấm để lọc theo ${esc(c.name)}"` })),
-        ['Lượng bán', '% lượng bán'], `Chiếm <b>${pct(sumBy(topCats, c => c.share))}</b> tổng lượng bán`, 'cat3'))}
-      ${card('Cơ cấu theo mức giá', '', priceDonut(bands))}
+      ${card(`${state.pareto}% lượng bán tập trung ở danh mục nào`, `<span class="inline-tool"><label for="pareto">Ngưỡng</label><input type="range" id="pareto" min="50" max="95" step="5" value="${state.pareto}"><b>${state.pareto}%</b></span>`,
+        `<div class="par col"><div class="stat"><span class="big">${fmt(need)}</span><span class="s">sản phẩm (${pct(needP, 2)} tổng số) tạo ra ${state.pareto}% lượng bán, thuộc <b>${pcat.rows.length}</b> danh mục</span></div>
+         <div>${hbars(pcatTop, pcat.rows[0] ? pcat.rows[0].n : 1, { lw: 150, w: 34, zebra: true })}</div></div>
+         <button type="button" class="more" data-drawer="cat">Xem chi tiết · ${pcat.rows.length} danh mục ▸</button>`)}
+      ${card(`${state.pareto}% giá trị tập trung ở danh mục nào`, tag('Doanh thu ước tính · cùng ngưỡng'),
+        `<div class="par col"><div class="stat"><span class="big">${pval.n} / ${pval.total}</span><span class="s">danh mục tạo ra ${pct(pval.cum)} doanh thu ước tính; ${pval.total - pval.n} danh mục còn lại chiếm ${pct(100 - pval.cum)}</span></div>
+         <div>${hbars(pvalTop, pval.rows[0] ? pval.rows[0].rev : 1, { lw: 150, w: 34, zebra: true })}</div></div>
+         <button type="button" class="more" data-drawer="val">Xem chi tiết · ${pval.total} danh mục ▸</button>`)}
     </div>` +
-    card('Mức độ tập trung (Pareto)', `<span class="inline-tool"><label for="pareto">Ngưỡng</label><input type="range" id="pareto" min="50" max="95" step="5" value="${state.pareto}"><b>${state.pareto}%</b></span>`,
-      `<div class="par"><div class="stat"><span class="big">${pct(needP, 2)}</span><span class="s">sản phẩm (${fmt(need)}) tạo ra ${state.pareto}% lượng bán</span></div>
-       <div>${vcols(thresholds.map(([t, n, p]) => ({ l: t + '%', v: p, t: pct(p, 2), cls: 'click ' + (t === state.pareto ? 'hi' : ''), attr: `data-par="${t}" title="${fmt(n)} sản phẩm"` })), maxP, 110)}</div></div>`) +
     card('Bảng chi tiết theo danh mục', '', table([
       { h: 'Danh mục', f: c => esc(c.name), key: 'name' }, { h: 'Số sản phẩm', f: c => fmt(c.sp), r: 1, key: 'sp' },
       { h: 'Lượng bán', f: c => fmt(c.s), r: 1, key: 's' }, { h: '% lượng bán', f: c => pct(c.share), r: 1, key: 'share' },
       { h: 'Doanh thu ước tính', f: c => money(c.rev), r: 1, key: 'rev' }, { h: 'Trung vị bán', f: c => fmt(c.med, 1), r: 1, key: 'med' },
       { h: '% chưa bán', f: c => pct(c.zeroP), r: 1, key: 'zeroP' }, { h: 'Điểm TB', f: c => c.wn ? fmt(c.rating, 2) + '★' : '—', r: 1, key: 'rating' },
       { h: '% Tiki Trading', f: c => pct(c.tikiP), r: 1, key: 'tikiP' }], catRowsShown, { rowAttr: c => `class="click" data-cat="${c.c}"` }) + catToggle) +
-    `<div class="grid-25">
+    `<div class="grid2">
       ${card(`Top ${state.topn} thương hiệu`, '', rankTable(brands.map(b => {
         const w = wRating(b.list);
         return { name: b.name, sub: `${fmt(b.sp)} sản phẩm${w ? ' · ' + fmt(w, 2) + '★' : ''}`, vals: [fmt(b.s), pct(b.s / (tot || 1) * 100)] };
       }), ['Lượng bán', 'Thị phần'], `Chiếm <b>${pct(sumBy(brands, b => b.s) / (tot || 1) * 100)}</b> tổng lượng bán`, 'brand'))}
-      ${card(`Top ${state.topn} sản phẩm bán chạy`, '', rankTable(prods.map(x => ({
-        name: x.name,
-        sub: `<span class="dot" style="background:${GCOL[x.g]}"></span>${GSHORT[x.g]} · ${esc(RAW.cats[x.c])}${x.pr > 0 ? ' · ' + fmt(x.pr / 1000) + 'k đ' : ''}${x.n ? ' · ' + fmt(x.r, 1) + '★' : ''}`,
-        vals: [fmt(x.s), x.pr > 0 ? money(x.pr * x.s) : '—'] })),
-        ['Đã bán', 'Doanh thu'], `Chiếm <b>${pct(sumBy(prods, x => x.s) / (tot || 1) * 100)}</b> tổng lượng bán`, 'prod'))}
+      ${card('Cơ cấu theo mức giá', '', priceDonut(bands))}
     </div>`;
 }
 
@@ -641,8 +766,10 @@ function switchDonut(items, metrics, k, attr) {
 }
 
 // Cơ cấu theo mức giá: chọn Lượng bán / Doanh thu / Số SP
-const DONUT_COLS = ['#BFD8F7', '#6FA8E8', '#1570D6', '#0B3D91'];
-const BLUES = n => n === 3 ? ['#BFD8F7', '#6FA8E8', '#1570D6'] : n === 5 ? ['#BFD8F7', '#93C0F0', '#6FA8E8', '#1570D6', '#0B3D91'] : DONUT_COLS;
+// MỘT bảng màu cho mọi donut: n phần lấy n sắc cách đều trên cùng một dải xanh, từ nhạt nhất đến đậm nhất (phần cuối luôn là xanh đậm nhất)
+const BLUE_RAMP = ['#BFD8F7', '#93C0F0', '#6FA8E8', '#1570D6', '#0B3D91'];
+const BLUES = n => n <= 1 ? [BLUE_RAMP[4]] : Array.from({ length: n }, (_, i) => BLUE_RAMP[Math.round(i * 4 / (n - 1))]);
+const DONUT_COLS = BLUES(4);
 function priceDonut(bands) {
   return switchDonut(bands.map((b, i) => ({ ...b, c: DONUT_COLS[i] })), { s: 'Lượng bán', rev: 'Doanh thu', sp: 'Số sản phẩm' }, state.donut, 'data-donut');
 }
@@ -688,52 +815,34 @@ function pageBehavior(arr) {
   const m0 = revB[0].med, m1 = revB[1].med;
 
   return head('02 · Hành vi', 'Yếu tố thúc đẩy lượt mua', 'Thông tin nào trên trang sản phẩm liên quan rõ nhất đến số lượng bán ra: đánh giá, điểm, giá, giảm giá hay người bán.') +
-    kpiRow([['Hệ số tương quan (r)', rTxt(rRev), 'số đánh giá ~ lượng bán (log)'], ['Trung vị lượng bán', fmt(median(arr.map(x => x.s)), 1), 'tất cả sản phẩm'],
+    kpiRow([['Hệ số tương quan (r)', rTxt(rRev), 'giữa số đánh giá và lượng bán'], ['Trung vị lượng bán', fmt(median(arr.map(x => x.s)), 1), 'tất cả sản phẩm'],
             ['Lượng bán từ sản phẩm có ≥ 50 đánh giá', sumBy(arr, x => x.s) ? pct(sumBy(arr.filter(x => x.n >= 50), x => x.s) / sumBy(arr, x => x.s) * 100) : '—',
-             `chỉ chiếm ${pct(arr.filter(x => x.n >= 50).length / (arr.length || 1) * 100)} số sản phẩm`]]) +
+             `từ ${pct(arr.filter(x => x.n >= 50).length / (arr.length || 1) * 100)} số sản phẩm`]]) +
     `<div class="grid2">
       ${card('Yếu tố ảnh hưởng đến lượt mua', '', impactList(arr))}
       ${card('Nhóm người bán', '', sellerShare(sellers))}
-    </div>` +
-    card('Lượng bán theo số lượt đánh giá và điểm TB', tag('Trung vị lượng bán'), reviewRatingHeat(arr));
+    </div>`;
 }
 
-// Ma trận nhiệt: hàng = số lượt đánh giá, cột = điểm, ô = trung vị lượng bán (màu theo thang log)
-function reviewRatingHeat(arr) {
-  const RB = REV_BANDS.slice(1); // bỏ nhóm 0 đánh giá vì chưa có điểm
-  const CB = [['< 4★', 0, 4], ['4–4,5★', 4, 4.5], ['4,5–4,8★', 4.5, 4.8], ['4,8–5★', 4.8, 5.01]];
-  const rated = arr.filter(x => x.n > 0);
-  const inR = (x, b) => x.n >= b[1] && x.n < b[2], inC = (x, b) => x.r >= b[1] && x.r < b[2];
-  const stat = g => ({ v: g.length >= 20 ? median(g.map(x => x.s)) : null, n: g.length });
-  const grid = RB.map(rb => CB.map(cb => stat(rated.filter(x => inR(x, rb) && inC(x, cb)))));
-  const max = Math.max(1, ...grid.flat().map(c => c.v || 0));
-  const mix = t => { const a = [238, 245, 255], b = [11, 61, 145]; return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`; };
-  const td = (c, cls = '') => {
-    if (c.v === null) return `<td class="hm-na ${cls}" title="${fmt(c.n)} sản phẩm (quá ít để tính)">—</td>`;
-    const t = ln1(c.v) / ln1(max);
-    return `<td class="${cls}" style="background:${mix(t)};color:${t > 0.55 ? '#fff' : '#0B1F3A'}" title="${fmt(c.n)} sản phẩm">${fmt(c.v)}</td>`;
-  };
-  if (!rated.length) return '<div class="empty">Không có dữ liệu với bộ lọc hiện tại</div>';
-  return `<div class="tbl"><table class="hm">
-    <thead><tr><th class="rl hm-ax" rowspan="2">Số lượt đánh giá</th><th class="hm-grp" colspan="${CB.length}">Điểm TB sản phẩm</th></tr>
-    <tr>${CB.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead>
-    <tbody>${RB.map((rb, i) => `<tr><th class="rl">${rb[0]}</th>${grid[i].map(c => td(c)).join('')}</tr>`).join('')}</tbody>
-  </table></div>
-  <div class="hm-scale"><span>Bán ít</span><i></i><span>Bán nhiều</span></div>`;
+// Giá Tiki Trading (1P) so với người bán khác (3P) trên CÙNG một sản phẩm, và người đang giữ Buy Box.
+// Mỗi sản phẩm so giá thấp nhất của người bán khác với giá Tiki Trading (snapshot tháng mới nhất). Chênh lệch > 0: người bán khác đắt hơn.
+const sgp = v => (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + fmt(Math.abs(v), 1) + '%';
+function sellData() {
+  const sc = Array.isArray(RAW.sc) ? RAW.sc : [];
+  return { sc, tot: sc.find(r => r.n === ''), rows: sc.filter(r => r.n !== '' && r.np >= 10).sort((a, b) => b.np - a.np) };
 }
-
 // Phân bố số sao thật của từng lượt đánh giá (1★…5★), cộng theo các sản phẩm đang lọc.
 // Cần file review_stars.csv (product_id, rating, n) xuất từ bảng fact_review trên Supabase.
 function starDist(arr) {
   if (!HAS_STARS) return `<div class="empty">Cần dữ liệu từng lượt đánh giá (1★–5★) từ Supabase.<br>
-    Đặt file <b>review_stars.csv</b> vào thư mục 05_dashboard rồi chạy lại build.ps1.</div>`;
+    Đặt file <b>review_stars.csv</b> vào thư mục dashboard_mockup rồi chạy lại build.ps1.</div>`;
   const c = [0, 0, 0, 0, 0];
   for (const x of arr) if (x.st) for (let i = 0; i < 5; i++) c[i] += x.st[i];
   const tot = c.reduce((a, b) => a + b, 0);
   if (!tot) return '<div class="empty">Không có đánh giá với bộ lọc hiện tại</div>';
   const cols = BLUES(5), neg = (c[0] + c[1]) / tot * 100;
   return `<div class="donut-wrap">
-    ${donutSvg(c.map((v, i) => ({ l: (i + 1) + '★', v: v / tot * 100, c: cols[i] })), pct(neg), 'tiêu cực (1–2★)', 180)}
+    ${donutSvg(c.map((v, i) => ({ l: (i + 1) + '★', v: v / tot * 100, c: cols[i] })), pct(neg), 'tiêu cực (1–2★)', 150)}
     <table class="dleg"><thead><tr><th>Số sao</th><th class="r">% lượt</th><th class="r">Số lượt</th></tr></thead>
       <tbody>${c.map((v, i) => `<tr><td><i style="background:${cols[i]}"></i>${i + 1}★</td>
         <td class="r cur">${pct(v / tot * 100)}</td><td class="r">${fmt(v)}</td></tr>`).join('')}</tbody></table>
@@ -757,8 +866,7 @@ function lowDonut(rated) {
       ${donutSvg(items.map(it => ({ l: it.l, v: it.share, c: it.c })), pct(top.share), top.l, 180)}
       <table class="dleg"><tbody>${items.map(it => `<tr class="${it === top ? 'on' : ''}" title="${pct(it.rate)} sản phẩm trong nhóm này có điểm TB dưới 4★"><td><i style="background:${it.c}"></i>${it.l}</td>
           <td class="r cur">${pct(it.share)}</td></tr>`).join('')}</tbody></table>
-    </div>
-    <div class="note">Tỷ lệ sản phẩm có điểm TB dưới 4★ trong từng nhóm:&nbsp;${items.map(it => `${it.l} <b style="color:var(--ink)">${pct(it.rate)}</b>`).join(' · ')}</div>`;
+    </div>`;
 }
 
 // Top yếu tố để bán chạy: xếp theo mức chênh lệch giữa nhóm tốt và nhóm kém.
@@ -839,8 +947,22 @@ function donutSvg(segs, big, small, size = 160, bigColor = '#0B1F3A') {
 
 // Nhóm người bán: donut có nút chuyển Số sản phẩm / Lượng bán (cùng kiểu Cơ cấu theo mức giá) + bảng chỉ số
 function sellerShare(sellers) {
+  // Tab thứ ba "Chênh lệch giá": so giá thấp nhất của người bán khác với Tiki Trading trên cùng sản phẩm (bảng theo danh mục mở ở khung bên phải)
+  const { tot, rows } = sellData();
+  const metrics = { spP: 'Số sản phẩm', sP: 'Lượng bán', ...(tot ? { gap: 'Chênh lệch giá' } : {}) };
+  const k = state.sellerMetric === 'gap' && tot ? 'gap' : state.sellerMetric === 'spP' ? 'spP' : 'sP';
+  if (k === 'gap') {
+    const np = tot.np || 1, de = tot.de / np * 100, ch = tot.ch / np * 100, eq = Math.max(0, 100 - de - ch);
+    const segs = [{ l: 'Đắt hơn Tiki Trading', v: de, c: BLUES(3)[2] }, { l: 'Bằng', v: eq, c: '#D5DBE5' }, { l: 'Rẻ hơn Tiki Trading', v: ch, c: BLUES(3)[0] }];
+    return `<div class="dseg" role="group" aria-label="Chỉ số">${Object.entries(metrics).map(([m, l]) =>
+        `<button type="button" class="${m === k ? 'active' : ''}" data-smetric="${m}">${l}</button>`).join('')}</div>
+      <div class="donut-wrap">${donutSvg(segs, sgp(tot.g), 'chênh lệch giá', 180)}
+        <table class="dleg"><tbody>${segs.map(s => `<tr><td><i style="background:${s.c}"></i>${s.l}</td><td class="r cur">${pct(s.v, s.v < 10 ? 1 : 0)}</td></tr>`).join('')}</tbody></table></div>
+      <span class="note">So giá thấp nhất của người bán khác với Tiki Trading, trung vị ${fmt(tot.np)} sản phẩm có cả hai bên bán</span>
+      <button type="button" class="more" data-drawer="sell">Xem theo danh mục · ${rows.length} danh mục ▸</button>`;
+  }
   return switchDonut(sellers.map(s => ({ l: GSHORT[s.g], c: BLUES(3)[s.g], spP: s.spP, sP: s.sP })),
-      { spP: 'Số sản phẩm', sP: 'Lượng bán' }, state.sellerMetric, 'data-smetric') + `
+      metrics, k, 'data-smetric') + `
     <table class="stbl"><thead><tr><th>Nhóm</th><th class="r">Trung vị bán</th><th class="r">Điểm TB</th><th class="r">Chưa bán</th></tr></thead>
     <tbody>${sellers.map(s => `<tr><td><span class="dot" style="background:${BLUES(3)[s.g]};border-radius:2px;margin-right:7px"></span>${GSHORT[s.g]}</td>
       <td class="r"><b>${fmt(s.med)}</b></td><td class="r">${s.rating ? fmt(s.rating, 2) + '★' : '—'}</td><td class="r">${pct(s.zero)}</td></tr>`).join('')}</tbody></table>`;
@@ -850,6 +972,36 @@ function sellerShare(sellers) {
 function stepCols(rows, dec) {
   const max = Math.max(...rows.map(r => r[1]), 1);
   return vcols(rows.map(([l, v]) => ({ l, v: ln1(v), t: fmt(v, dec), cls: v === max ? 'hi' : '' })), ln1(max), 120);
+}
+
+// Độ tin cậy của đánh giá: tỷ lệ có hình ảnh thật và có nhãn "Đã mua hàng", theo số sao, tháng và danh mục.
+// Tính trên toàn bộ đánh giá đã thu thập (không phụ thuộc bộ lọc); mỗi đánh giá chỉ đếm một lần.
+function trustCard() {
+  const T = RAW.rt, title = 'Độ tin cậy của đánh giá';
+  if (!T || !Array.isArray(T.all) || !T.all.length) return { card: card(title, tag('Chờ dữ liệu', 'wait'), '<div class="empty">Chưa có dữ liệu. Chạy supabase_views_2.sql trên Supabase rồi dựng lại dashboard.</div>'), drawer: null };
+  const BK =['', '1–2★', '3★', '4–5★'];
+  const pr = (a, b) => b ? a / b * 100 : 0;
+  const allRows = T.all.slice().sort((a, b) => a[0] - b[0]).map(r => ({ l: BK[r[0]], n: r[1], pur: pr(r[2], r[1]), ph: pr(r[3], r[1]) }));
+  const tn = sumBy(T.all, r => r[1]), totRow = { l: 'Tất cả', n: tn, pur: pr(sumBy(T.all, r => r[2]), tn), ph: pr(sumBy(T.all, r => r[3]), tn) };
+  const lo = allRows.find(r => r.l === '1–2★'), hi = allRows.find(r => r.l === '4–5★');
+  const verdict = lo && hi ? `Có <b>${pct(totRow.pur)}</b> đánh giá mang nhãn “Đã mua hàng”${totRow.pur >= 95 ? ', nên nhãn này gần như không giúp phân biệt đánh giá' : ''}.` : '';
+  const starTbl = table([{ h: 'Số sao', f: r => r.l }, { h: 'Số đánh giá', f: r => fmt(r.n), r: 1 },
+    { h: 'Đã mua hàng', f: r => pct(r.pur), r: 1 }, { h: 'Có hình ảnh', f: r => `<b>${pct(r.ph)}</b>`, r: 1 }], [...allRows, totRow]);
+  // theo tháng tạo đánh giá (6 tháng gần nhất có dữ liệu; đánh giá thiếu ngày tách riêng)
+  const mAgg = new Map(); let unknown = 0;
+  for (const r of (T.mon || [])) { if (r[0] === 'khong-ro') { unknown += r[2]; continue; } const o = mAgg.get(r[0]) || { n: 0, ph: 0, pu: 0 }; o.n += r[2]; o.pu += r[3]; o.ph += r[4]; mAgg.set(r[0], o); }
+  const months = [...mAgg.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).slice(-6).map(([ym, o]) => ({ l: (+ym.slice(5)) + '/' + ym.slice(0, 4), n: o.n, pur: pr(o.pu, o.n), ph: pr(o.ph, o.n) }));
+  const monTbl = months.length ? table([{ h: 'Tháng', f: r => r.l }, { h: 'Số đánh giá', f: r => fmt(r.n), r: 1 }, { h: 'Đã mua hàng', f: r => pct(r.pur), r: 1 }, { h: 'Có hình ảnh', f: r => `<b>${pct(r.ph)}</b>`, r: 1 }], months)
+    + `<span class="note">${fmt(unknown)} đánh giá không có ngày tạo không nằm trong bảng này.</span>` : '<div class="empty">Chưa có đánh giá theo tháng</div>';
+  // theo danh mục: chỉ đánh giá 1–2★
+  const cRows = (T.cat || []).filter(r => r[1] === 1).map(r => ({ name: RAW.cats[r[0]], n: r[2], pur: pr(r[3], r[2]), ph: pr(r[4], r[2]) })).sort((a, b) => b.n - a.n).slice(0, 8);
+  const catTbl = cRows.length ? table([{ h: 'Danh mục', f: r => esc(r.name) }, { h: 'Đánh giá 1–2★', f: r => fmt(r.n), r: 1 },
+    { h: 'Đã mua hàng', f: r => pct(r.pur), r: 1 }, { h: 'Có hình ảnh', f: r => `<b>${pct(r.ph)}</b>`, r: 1 }], cRows) : '';
+  // Thẻ gọn chỉ có bảng theo số sao; phần theo tháng và theo danh mục nằm trong khung chi tiết bên phải
+  return { card: card(title, tag('Theo số sao'), `<div class="note" style="margin:0 0 8px">${verdict}</div>` + starTbl),
+    // Bảng theo danh mục được đưa sang khung chi tiết của khối "Top … theo đánh giá 1–2★" (chế độ Danh mục)
+    catTbl: catTbl ? `<div class="note" style="margin:16px 0 6px"><b>Độ tin cậy của đánh giá 1–2★ theo danh mục (Top 8)</b></div>` + catTbl : '',
+    drawer: null };
 }
 
 function pageReview(arr) {
@@ -904,36 +1056,55 @@ function pageReview(arr) {
     : card('Nhóm vấn đề khách hàng phản ánh', tag('Chưa có dữ liệu', 'wait'),
         `<div class="hb">${ASPECTS.map(a => `<div class="hr" style="grid-template-columns:150px minmax(0,1fr)"><span class="lb">${a}</span><span class="tr"><span class="bar" style="width:60%;background:var(--line-2)"></span><span class="vs">—</span></span></div>`).join('')}</div>`);
 
-  return head('03 · Đánh giá', 'Vấn đề cần khắc phục', 'Tập trung vào những điểm chưa tốt: sản phẩm, danh mục, nhóm người bán và thương hiệu đang bị khách hàng chấm điểm thấp.') +
-    kpiRow([['Sản phẩm có điểm TB < 4★', pct(lowP), fmt(low.length) + ' sản phẩm có đánh giá', true], ['Bán chạy nhưng điểm thấp', fmt(hot.length), 'từ 10 đánh giá, điểm TB < 4★', true],
-            ['Chưa có đánh giá', pct((arr.length - rated.length) / (arr.length || 1) * 100), 'sản phẩm', true],
-            ['Điểm TB sản phẩm', fmt(wRating(arr), 2) + ' ★'], ['Lượt đánh giá', fmt(sumBy(arr, x => x.n))]]) +
-    card('Phân bố số sao của đánh giá', HAS_STARS ? tag('1–2★ cần khắc phục', 'bad') : tag('Chờ dữ liệu', 'wait'), starDist(arr), 'neg') +
-    `<div class="grid2">
-      ${HAS_STARS
-        ? card(`Top ${state.topn} danh mục theo đánh giá 1–2★`, '', catBack + lowSeg
-            + lowNote(lowM === 'n' ? 'Xếp theo số lượt đánh giá 1–2★; số nhỏ bên phải là tỷ lệ trên tổng lượt đánh giá của danh mục' : 'Xếp theo tỷ lệ đánh giá 1–2★; chỉ gồm danh mục từ 200 lượt đánh giá')
-            + hbars(topLowCats.map(c => ({ ...lowRow(c.name, c.lo, c.rv, c.lowP), click: c.c })), lowMax(topLowCats), { lw: 170, w: 40, zebra: true }), 'neg')
-        : card(`Top ${state.topn} danh mục có tỷ lệ điểm thấp cao nhất`, tag('% sản phẩm dưới 4★', 'bad'), catBack + hbars(topLowCats.map(c => ({ label: c.name, v: c.lowP, t: pct(c.lowP), tip: `Điểm TB ${fmt(c.rating, 2)}★ · ${fmt(c.rated)} SP có đánh giá`, color: 'var(--bad)', click: c.c })), topLowCats[0] ? topLowCats[0].lowP : 1, { lw: 170, w: 62, zebra: true }), 'neg')}
-      ${card('Sản phẩm có điểm TB < 4★ theo người bán và mức giá', tag(fmt(low.length) + ' sản phẩm', 'bad'), lowDonut(rated), 'neg')}
-    </div>` +
-    card(`Sản phẩm cần xử lý ngay · bán chạy nhưng điểm TB dưới 4★ (Top ${state.topn})`, tag(fmt(hot.length) + ' sản phẩm', 'bad'), table([
+  const trust = trustCard();
+  DRAWERS.trust = trust.drawer;
+  // Bản gọn: thẻ xếp hạng chỉ hiện 3 dòng đầu, danh sách đầy đủ (theo Top N) mở ở khung chi tiết bên phải
+  const SHORT = 3, HOT_SHOW = 5, HOT_FULL = 20;
+  const more = (key, label) => `<button type="button" class="more" data-drawer="${key}">Xem chi tiết · ${label} ▸</button>`;
+  let catCard, brandCard;
+  if (HAS_STARS) {
+    const noteC = lowNote(lowM === 'n' ? 'Số nhỏ bên phải: % trên tổng đánh giá' : 'Xếp theo tỷ lệ đánh giá 1–2★; chỉ gồm danh mục từ 200 lượt đánh giá');
+    const noteB = lowNote(lowM === 'n' ? 'Số nhỏ bên phải: % trên tổng đánh giá' : 'Xếp theo tỷ lệ đánh giá 1–2★; chỉ gồm thương hiệu từ 1.000 lượt đánh giá');
+    const cRows = topLowCats.map(c => ({ ...lowRow(c.name, c.lo, c.rv, c.lowP), click: c.c }));
+    const bRows = badBrands.map(b => lowRow(b.name, b.lo, b.rv, b.lowP, ` · ${fmt(b.sp)} sản phẩm`));
+    // Một khối duy nhất: nút chọn Danh mục / Thương hiệu và nút chọn chỉ số (số lượt / tỷ lệ)
+    const isB = state.lowDim === 'b';
+    const dimSeg = `<div class="dseg" role="group" aria-label="Nhóm">${[['c', 'Danh mục'], ['b', 'Thương hiệu']].map(([k, l]) =>
+      `<button type="button" class="${(isB ? 'b' : 'c') === k ? 'active' : ''}" data-lowdim="${k}">${l}</button>`).join('')}</div>`;
+    const dimName = isB ? 'thương hiệu' : 'danh mục', rows = isB ? bRows : cRows, lst = isB ? badBrands : topLowCats;
+    catCard = card(`Top ${state.topn} ${dimName} theo đánh giá 1–2★`, '', `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${dimSeg}${lowSeg}</div>` + (isB ? noteB : catBack + noteC)
+      + hbars(rows.slice(0, SHORT), lowMax(lst), { lw: 170, w: 40, zebra: true }) + more('rvlow', `Top ${state.topn}`), 'neg');
+    brandCard = '';
+    DRAWERS.rvlow = { title: `Top ${state.topn} ${dimName} theo đánh giá 1–2★`, html: (isB ? noteB : noteC) + hbars(isB ? rows : rows.map(r => ({ ...r, click: undefined })), lowMax(lst), { lw: 170, w: 34, zebra: true }) + (isB ? '' : (trust.catTbl || '')) };
+  } else {
+    DRAWERS.rvlow = null;
+    catCard = card(`Top ${state.topn} danh mục có tỷ lệ điểm thấp cao nhất`, tag('% sản phẩm dưới 4★', 'bad'), catBack + hbars(topLowCats.map(c => ({ label: c.name, v: c.lowP, t: pct(c.lowP), tip: `Điểm TB ${fmt(c.rating, 2)}★ · ${fmt(c.rated)} SP có đánh giá`, color: 'var(--bad)', click: c.c })), topLowCats[0] ? topLowCats[0].lowP : 1, { lw: 170, w: 62, zebra: true }), 'neg');
+    brandCard = card(`Thương hiệu bị chấm thấp nhất (Top ${state.topn})`, '', table([
+      { h: 'Thương hiệu', f: b => esc(b.name) }, { h: 'Sản phẩm', f: b => fmt(b.sp), r: 1 }, { h: 'Lượt đánh giá', f: b => fmt(b.rv), r: 1 },
+      { h: 'Điểm TB', f: b => `<span class="pill ${b.rating < 4.5 ? 'bad' : 'ok'}">${fmt(b.rating, 2)}★</span>`, r: 1 },
+      { h: '% sản phẩm < 4★', f: b => `<span class="mini" style="width:${Math.max(2, b.lowP * 0.5)}px"></span>${pct(b.lowP, 0)}`, r: 1 }], badBrands), 'neg');
+  }
+  // Sản phẩm bán chạy nhưng điểm thấp: thẻ chỉ hiện 5 sản phẩm đầu, khung chi tiết hiện tối đa 20
+  const hotFull = hot.slice(0, HOT_FULL);
+  const hotCard = card(`Sản phẩm cần xử lý ngay · bán chạy nhưng điểm TB dưới 4★ (Top ${HOT_SHOW})`, tag(fmt(hot.length) + ' sản phẩm', 'bad'), table([
       { h: '#', f: x => hot.indexOf(x) + 1 },
       { h: 'Sản phẩm', f: x => `<div class="pname" title="${esc(x.name)}">${esc(x.name)}</div>` },
       { h: 'Danh mục', f: x => esc(RAW.cats[x.c]) }, { h: 'Người bán', f: x => GSHORT[x.g] },
       { h: 'Điểm TB', f: x => `<span class="pill bad">${fmt(x.r, 1)}★</span>`, r: 1 }, { h: 'Lượt đánh giá', f: x => fmt(x.n), r: 1 }, { h: 'Đã bán', f: x => fmt(x.s), r: 1 }],
-      hot.slice(0, state.topn)), 'neg') +
+      hot.slice(0, HOT_SHOW)) + (hot.length > HOT_SHOW ? more('rvhot', `Top ${hotFull.length} · ${fmt(hot.length)} sản phẩm`) : ''), 'neg');
+  DRAWERS.rvhot = { title: `Sản phẩm bán chạy nhưng điểm TB dưới 4★ (Top ${hotFull.length})`, html: table([
+      { h: '#', f: x => hot.indexOf(x) + 1 },
+      { h: 'Sản phẩm', f: x => `<div class="pname" title="${esc(x.name)}">${esc(x.name)}</div><span class="note">${esc(RAW.cats[x.c])} · ${GSHORT[x.g]}</span>` },
+      { h: 'Điểm TB', f: x => `<span class="pill bad">${fmt(x.r, 1)}★</span>`, r: 1 }, { h: 'Lượt đánh giá', f: x => fmt(x.n), r: 1 }, { h: 'Đã bán', f: x => fmt(x.s), r: 1 }], hotFull) };
+
+  const donutCard = card('Sản phẩm có điểm TB < 4★ theo người bán và mức giá', tag(fmt(low.length) + ' sản phẩm', 'bad'), lowDonut(rated), 'neg');
+  return head('03 · Đánh giá', 'Vấn đề cần khắc phục', 'Tập trung vào những điểm chưa tốt: sản phẩm, danh mục, nhóm người bán và thương hiệu đang bị khách hàng chấm điểm thấp.', true) +
+    kpiRow([['Sản phẩm có điểm TB < 4★', pct(lowP), fmt(low.length) + ' sản phẩm có đánh giá', true], ['Bán chạy nhưng điểm thấp', fmt(hot.length), 'từ 10 đánh giá, điểm TB < 4★', true]]) +
     `<div class="grid2">
-      ${HAS_STARS
-        ? card(`Top ${state.topn} thương hiệu theo đánh giá 1–2★`, '', lowSeg
-            + lowNote(lowM === 'n' ? 'Xếp theo số lượt đánh giá 1–2★; số nhỏ bên phải là tỷ lệ trên tổng lượt đánh giá của thương hiệu' : 'Xếp theo tỷ lệ đánh giá 1–2★; chỉ gồm thương hiệu từ 1.000 lượt đánh giá')
-            + hbars(badBrands.map(b => lowRow(b.name, b.lo, b.rv, b.lowP, ` · ${fmt(b.sp)} sản phẩm`)), lowMax(badBrands), { lw: 170, w: 40, zebra: true }), 'neg')
-        : card(`Thương hiệu bị chấm thấp nhất (Top ${state.topn})`, '', table([
-            { h: 'Thương hiệu', f: b => esc(b.name) }, { h: 'Sản phẩm', f: b => fmt(b.sp), r: 1 }, { h: 'Lượt đánh giá', f: b => fmt(b.rv), r: 1 },
-            { h: 'Điểm TB', f: b => `<span class="pill ${b.rating < 4.5 ? 'bad' : 'ok'}">${fmt(b.rating, 2)}★</span>`, r: 1 },
-            { h: '% sản phẩm < 4★', f: b => `<span class="mini" style="width:${Math.max(2, b.lowP * 0.5)}px"></span>${pct(b.lowP, 0)}`, r: 1 }], badBrands), 'neg')}
-      ${aspCard}
-    </div>`;
+      ${card('Phân bố số sao của đánh giá', HAS_STARS ? tag('1–2★ cần khắc phục', 'bad') : tag('Chờ dữ liệu', 'wait'), starDist(arr), 'neg')}
+      ${trust.card}
+    </div>
+    ${brandCard ? `<div class="grid2">${catCard}${brandCard}</div><div class="grid2">${aspCard}${donutCard}</div>` : `<div class="grid2">${catCard}${donutCard}</div>${aspCard}`}` + hotCard;
 }
 
 // Biểu đồ đường (SVG): pts = [{ x: nhãn trục, v: giá trị, tip: chú thích khi rê chuột }]; o.ma = đường trung bình trượt (null = chưa đủ dữ liệu);
@@ -957,6 +1128,66 @@ function lineChart(pts, o = {}) {
     ${ma.length ? `<path d="${path(ma)}" fill="none" style="stroke:${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` : ''}${dots}</svg>`;
 }
 
+// Giá niêm yết và giảm giá THỰC theo danh mục × ngày (RAW.pc, từ mv_dash_price_cat_day). Mốc so sánh của mỗi sản phẩm là giá niêm yết ngày đầu theo dõi.
+// Giảm giá hiển thị = % giảm ghi trên trang; giảm giá thực = % so với giá niêm yết ngày đầu. Hai số lệch nhau khi giá niêm yết đã bị nâng lên (giảm giá ảo).
+function priceModel(selDate) {
+  const P = RAW.pc;
+  if (!P || !Array.isArray(P.rows) || !P.rows.length) return { ok: false, why: 'Chưa có dữ liệu giá niêm yết. Chạy supabase_views_2.sql trên Supabase rồi dựng lại dashboard.' };
+  const pd = k => new Date(new Date(P.d0 + 'T00:00:00').getTime() + k * 864e5), ptxt = k => pd(k).getDate() + '/' + (pd(k).getMonth() + 1);
+  const selName = state.cat >= 0 ? RAW.cats[state.cat] : null, ci = selName === null ? -1 : P.cats.indexOf(selName);
+  if (selName !== null && ci < 0) return { ok: false, why: 'Danh mục đang chọn chưa có theo dõi giá hằng ngày' };
+  let nd = 0; for (let k = 1; k < P.rows.length; k += 9) nd = Math.max(nd, P.rows[k] + 1);
+  const z = () => new Array(nd).fill(0), A = { n: z(), dl: z(), dv: z(), li: z(), pi: z(), up: z() }, byCat = new Map();
+  for (let k = 0; k < P.rows.length; k += 9) {
+    const [c, d, n, dl, dv, li, pi, up] = P.rows.slice(k, k + 8);
+    if (ci >= 0 && c !== ci) continue;
+    A.n[d] += n; A.dl[d] += n * dl; A.dv[d] += n * dv; A.li[d] += n * li; A.pi[d] += n * pi; A.up[d] += up;
+    if (!byCat.has(c)) byCat.set(c, {}); byCat.get(c)[d] = { n, dl, dv, li, pi, up };
+  }
+  // Ngày so sánh do người dùng chọn (selDate): tìm chỉ số ngày tương ứng trong dữ liệu giá niêm yết
+  let iSel = -1; for (let d = 0; d < nd; d++) { const x = pd(d); if (x.getFullYear() === selDate.getFullYear() && x.getMonth() === selDate.getMonth() && x.getDate() === selDate.getDate()) { iSel = d; break; } }
+  return { ok: true, P, nd, A, byCat, iSel, pd, ptxt, av: (f, d) => A.n[d] ? A[f][d] / A.n[d] : 0 };
+}
+// Đường giảm giá hiển thị (nhạt) và giảm giá thực (đậm) theo ngày
+function priceChart(M) {
+  const { A, av, nd, iSel, ptxt, pd } = M, pts = [], dvl = []; let mk = -1;
+  for (let d = 0; d < nd; d++) if (A.n[d]) { if (d === iSel) mk = pts.length; pts.push({ x: ptxt(d), v: av('dl', d), tip: `${ptxt(d)}: hiển thị ${pct(av('dl', d))} · thực ${pct(av('dv', d))}` }); dvl.push(av('dv', d)); }
+  return { svg: lineChart(pts, { ma: dvl, mark: mk, markLabel: ptxt(iSel), color: 'var(--bar)', fy: (g, st) => fmt(g, st < 1 ? 1 : 0) + '%' }),
+    legend: '<div class="legend" style="justify-content:flex-end"><span><i style="background:#BFD8F7"></i>Giảm giá hiển thị trên trang</span><span><i style="background:var(--bar)"></i>Giảm giá thực so với giá niêm yết ngày đầu</span></div>',
+    note: `Hai đường gần nhau: giá niêm yết ổn định. Đường đậm thấp hơn nhiều: giá niêm yết đã bị nâng lên so với ngày ${ptxt(0)}.` };
+}
+// So sánh ngày 10/11 → 11/11 → 12/11: kết luận ngắn cho thẻ và bảng theo danh mục cho khung chi tiết (null nếu thiếu dữ liệu ba ngày này)
+function price11(M) {
+  const { A, av, byCat, nd, iSel, ptxt, P } = M;
+  if (iSel < 1 || iSel >= nd - 1 || !A.n[iSel - 1] || !A.n[iSel] || !A.n[iSel + 1]) return null;
+  const b = iSel - 1, a = iSel + 1, sg = (v, u = '%') => (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + fmt(Math.abs(v), 1) + u, dp = v => fmt(v, 1);
+  const note = t => `<div style="margin:0 0 8px;font-size:11.5px;color:var(--muted)">${t}</div>`;
+  const row = (name, g) => ({ name, n: g[b].n, disc: [g[b].dl, g[iSel].dl, g[a].dl], price: [g[b].pi, g[iSel].pi, g[a].pi], dList: (g[a].li / g[b].li - 1) * 100, up: g[iSel].up / g[iSel].n * 100 });
+  const at = d => ({ n: A.n[d], dl: av('dl', d), pi: av('pi', d), li: av('li', d), up: A.up[d] });
+  const tot = row('Tất cả danh mục theo dõi', { [b]: at(b), [iSel]: at(iSel), [a]: at(a) });
+  const rows = [...byCat.entries()].filter(([, g]) => g[b] && g[iSel] && g[a]).map(([c, g]) => row(P.cats[c], g)).sort((x, y) => y.n - x.n);
+  const dDisc = tot.disc[1] - tot.disc[0], dPrice = (tot.price[1] / tot.price[0] - 1) * 100, flat = Math.abs(tot.dList) < 0.5;
+  const verdict = flat ? 'Giá niêm yết gần như không đổi: <b>chưa thấy dấu hiệu nâng giá niêm yết quanh ngày này</b>.'
+    : tot.dList > 0 ? `Giá niêm yết tăng <b>${sg(tot.dList)}</b>: cần kiểm tra khả năng giảm giá ảo.` : `Giá niêm yết giảm <b>${sg(tot.dList)}</b>.`;
+  return { verdict, nrows: rows.length, table: note(`${ptxt(b)} → ${ptxt(iSel)} → ${ptxt(a)}. Chỉ số giá bán: 100 = giá ngày ${ptxt(0)}. “SP nâng giá” = tỷ lệ sản phẩm có giá niêm yết cao hơn ngày ${ptxt(0)} từ 3% trở lên.`) + table([
+    { h: 'Danh mục', f: r => esc(r.name) }, { h: 'Sản phẩm', f: r => fmt(r.n), r: 1 },
+    { h: 'Giảm giá hiển thị (%)', f: r => r.disc.map(dp).join(' → '), r: 1 }, { h: 'Chỉ số giá bán', f: r => r.price.map(dp).join(' → '), r: 1 },
+    { h: 'Giá niêm yết đổi', f: r => `<b>${sg(r.dList)}</b>`, r: 1 }, { h: 'SP nâng giá ≥ 3%', f: r => pct(r.up), r: 1 }], [tot, ...rows]) };
+}
+
+// Nhận xét khuyến mãi của THÁNG đang chọn, tính từ chuỗi theo ngày (rỗng nếu thiếu dữ liệu)
+function monthPromo(arr) {
+  if (!HAS_SERIES || !HAS_MONTH) return '';
+  const [y, mo] = monthYm().split('-').map(Number), ag = dailyAgg(arr), idx = [];
+  for (let i = 0; i < ND; i++) { const d = dayDate(i); if (d.getFullYear() === y && d.getMonth() + 1 === mo && ag.n[i]) idx.push(i); }
+  if (!idx.length) return '';
+  const discP = i => ag.disc[i] / ag.n[i] * 100, avg = (f, list) => list.reduce((s, i) => s + f(i), 0) / (list.length || 1);
+  let t = `${monthName(monthYm())} (${dayTxt(idx[0])}–${dayTxt(idx[idx.length - 1])}): <b>${pct(avg(discP, idx))}</b> sản phẩm giảm giá, mức giảm trung bình <b>${pct(avg(i => ag.disc[i] ? ag.discSum[i] / ag.disc[i] : 0, idx))}</b>`;
+  const i11 = idx.find(i => { const d = dayDate(i); return d.getMonth() === 10 && d.getDate() === 11; });
+  if (i11 !== undefined) t += `. Ngày 11/11: <b>${pct(discP(i11))}</b> sản phẩm giảm giá (các ngày khác trong tháng: ${pct(avg(discP, idx.filter(i => i !== i11)))})`;
+  return t;
+}
+
 // Tổng hợp theo ngày cho các sản phẩm đang lọc (cần chuỗi theo ngày)
 function dailyAgg(arr) {
   const z = () => new Array(ND).fill(0);
@@ -971,90 +1202,197 @@ function dailyAgg(arr) {
   return a;
 }
 
+// ---------- Công cụ đọc xu hướng ----------
+// Hồi quy tuyến tính của chuỗi theo chỉ số ngày (bỏ giá trị null): độ dốc, điểm cắt và R² (R² cao = xu hướng rõ, R² thấp = chỉ là dao động)
+function linFit(ys) {
+  let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+  ys.forEach((y, i) => { if (y == null || !isFinite(y)) return; n++; sx += i; sy += y; sxx += i * i; sxy += i * y; syy += y * y; });
+  const den = n * sxx - sx * sx; if (n < 3 || !den) return { slope: 0, icpt: 0, r2: 0, n };
+  const slope = (n * sxy - sx * sy) / den, icpt = (sy - slope * sx) / n, ssTot = syy - sy * sy / n; let ssRes = 0;
+  ys.forEach((y, i) => { if (y == null || !isFinite(y)) return; const e = y - (icpt + slope * i); ssRes += e * e; });
+  return { slope, icpt, r2: ssTot > 0 ? Math.max(0, 1 - ssRes / ssTot) : 0, n };
+}
+// Trung bình trượt w ngày (cần ít nhất 4 điểm trong cửa sổ)
+function smooth7(vals, w = 7) {
+  return vals.map((_, i) => { const win = vals.slice(Math.max(0, i - w + 1), i + 1).filter(v => v != null && isFinite(v)); return win.length >= Math.min(4, w) ? win.reduce((a, b) => a + b, 0) / win.length : null; });
+}
+// So tuần đầu với tuần cuối của chuỗi và đánh giá xu hướng bằng R². mode 'rel' = thay đổi theo %, 'pp' = thay đổi theo điểm phần trăm
+function trendInfo(vals, mode) {
+  const ok = vals.filter(v => v != null && isFinite(v)); if (ok.length < 10) return null;
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length, mu = mean(ok), first = mean(ok.slice(0, 7)), last = mean(ok.slice(-7));
+  const fit = linFit(vals), cv = mu ? Math.sqrt(mean(ok.map(v => (v - mu) ** 2))) / Math.abs(mu) : 0;
+  const delta = mode === 'pp' ? last - first : first ? (last / first - 1) * 100 : 0;
+  const dir = Math.abs(delta) < (mode === 'pp' ? 0.3 : 1) ? 0 : delta > 0 ? 1 : -1, noisy = cv > 0.45 && fit.r2 < 0.15;
+  const label = noisy ? 'Dao động mạnh, chưa kết luận xu hướng'
+    : dir === 0 || fit.r2 < 0.15 ? 'Đi ngang, chưa thấy xu hướng rõ'
+    : fit.r2 >= 0.4 ? (dir > 0 ? 'Tăng đều' : 'Giảm đều') : (dir > 0 ? 'Tăng nhẹ (xu hướng yếu)' : 'Giảm nhẹ (xu hướng yếu)');
+  return { first, last, delta, dir: noisy ? 0 : dir, label, r2: fit.r2 };
+}
+// Biểu đồ nhiều đường theo ngày. Trục dọc TỰ CO GIÃN (không bắt đầu từ 0) trừ khi o.zero, để thay đổi nhỏ vẫn nhìn thấy.
+// lines: [{ name, vals (theo chỉ số ngày, null = thiếu), color, w, dash, dots }]; o: { labels, mark, markLabel, fy, zero }
+function trendChart(lines, o) {
+  const W = 960, H = 280, L = 52, R = 16, T = 24, B = 30, n = o.labels.length, muted = '#5B6675';
+  const all = lines.flatMap(l => l.vals.filter(v => v != null && isFinite(v))); if (!all.length) return '<div class="empty">Không có dữ liệu</div>';
+  let lo = o.zero ? 0 : Math.min(...all), hi = Math.max(...all);
+  if (!o.zero) { const pad = (hi - lo || Math.abs(hi) * 0.02 || 1) * 0.15; lo -= pad; hi += pad; }
+  const step = niceStep((hi - lo) / 4), y0 = o.zero ? 0 : Math.floor(lo / step) * step, y1 = Math.ceil(hi / step) * step;
+  const X = i => L + (n > 1 ? i * (W - L - R) / (n - 1) : 0), Y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0 || 1));
+  let grid = ''; for (let g = y0; g <= y1 + step / 1e6; g += step) grid += `<line x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}" stroke="#E6EAF0" stroke-width="1"/>
+      <text x="${L - 8}" y="${Y(g) + 4}" text-anchor="end" font-size="11" fill="${muted}">${o.fy ? o.fy(g, step) : fmt(g)}</text>`;
+  const every = Math.max(1, Math.ceil(n / 9)); let xl = '';
+  o.labels.forEach((t, i) => { if (i % every === 0 || i === n - 1) xl += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${muted}">${t}</text>`; });
+  const path = vs => { let d = '', pen = false; vs.forEach((v, i) => { if (v == null || !isFinite(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i) + ',' + Y(v); pen = true; }); return d; };
+  const mark = o.mark >= 0 ? `<line x1="${X(o.mark)}" x2="${X(o.mark)}" y1="${T - 6}" y2="${H - B}" stroke="${muted}" stroke-width="1" stroke-dasharray="4 3"/>
+      <text x="${X(o.mark)}" y="${T - 9}" text-anchor="middle" font-size="11" font-weight="700" fill="${muted}">${o.markLabel || ''}</text>` : '';
+  const body = lines.map(l => `<path d="${path(l.vals)}" fill="none" style="stroke:${l.color}" stroke-width="${l.w || 2}"${l.dash ? ` stroke-dasharray="${l.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`
+    + (l.dots ? l.vals.map((v, i) => v == null ? '' : `<circle cx="${X(i)}" cy="${Y(v)}" r="2.5" style="fill:${l.color}"><title>${o.labels[i]}: ${o.fy ? o.fy(v, 0.1) : fmt(v)}</title></circle>`).join('') : '')).join('');
+  // Vùng rê chuột theo từng ngày: hiện số liệu của tất cả các đường tại ngày đó
+  const hw = n > 1 ? (W - L - R) / (n - 1) / 2 : 20;
+  const hit = o.labels.map((t, i) => {
+    const rows = lines.filter(l => l.vals[i] != null && isFinite(l.vals[i])).map(l => `<div><i style="background:${l.color}"></i>${esc(l.name)}<b>${o.fy ? o.fy(l.vals[i], 0.1) : fmt(l.vals[i])}</b></div>`).join('');
+    const tip = `<div class="tth">${t}</div>${rows}`.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    return `<rect class="tt" x="${X(i) - hw}" y="${T - 6}" width="${hw * 2}" height="${H - B - T + 6}" data-tip="${tip}"/>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Biểu đồ xu hướng">${grid}${xl}${mark}${body}${hit}</svg>`;
+}
+(function () {
+  let tip = null;
+  const ensure = () => tip || (tip = Object.assign(document.body.appendChild(document.createElement('div')), { className: 'ttip' }));
+  document.addEventListener('mousemove', e => {
+    const t = e.target.closest && e.target.closest('.tt');
+    if (!t) { if (tip) tip.style.display = 'none'; return; }
+    const el = ensure(); if (el.dataset.src !== t.dataset.tip) { el.innerHTML = t.dataset.tip; el.dataset.src = t.dataset.tip; }
+    el.style.display = 'block';
+    const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + 'px';
+    el.style.top = Math.max(8, Math.min(e.clientY - h / 2, innerHeight - h - 8)) + 'px';
+  });
+})();
+const legendHtml = lines => `<div class="legend" style="justify-content:flex-end">${lines.map(l => `<span><i style="background:${l.color}"></i>${esc(l.name)}</span>`).join('')}</div>`;
+
 function pageTrend(arr) {
   if (!HAS_SERIES) return pageTrendLegacy(arr);
   const ag = dailyAgg(arr), last = ND - 1, has = ag.n[last] > 0;
-  const discP = i => ag.n[i] ? ag.disc[i] / ag.n[i] * 100 : 0, oosP = i => ag.n[i] ? ag.oos[i] / ag.n[i] * 100 : 0;
+  const discP = i => ag.n[i] ? ag.disc[i] / ag.n[i] * 100 : 0;
   const discAvg = i => ag.disc[i] ? ag.discSum[i] / ag.disc[i] : 0;
-  let i11 = -1; for (let i = 0; i < ND; i++) { const d = dayDate(i); if (d.getMonth() === 10 && d.getDate() === 11) { i11 = i; break; } }
-  const meanOf = (f, from = 0) => { let s = 0, c = 0; for (let i = from; i < ND; i++) if (i !== i11 && ag.n[i]) { s += f(i); c++; } return c ? s / c : 0; };
+  // Ngày so sánh lấy từ ô "Ngày" ở thanh lọc phía trên (mặc định 11/11)
+  const iSel = trSelDay(), selTxt = dayTxt(iSel), selEvt = EVT_NAMES[isoKey(dayDate(iSel))];
+  // Mốc so sánh theo công thức mục 2.4.4 của báo cáo: trung bình 14 ngày LIỀN TRƯỚC ngày đã chọn (ngày đầu tiên của chuỗi không có số bán trong ngày nên bỏ qua)
+  const prior = []; for (let i = Math.max(1, iSel - 14); i < iSel; i++) if (ag.n[i]) prior.push(i);
+  const meanOf = f => prior.length ? prior.reduce((s, i) => s + f(i), 0) / prior.length : 0;
+  const otherDays = []; for (let i = 1; i < ND; i++) if (i !== iSel && ag.n[i]) otherDays.push(i);   // tất cả các ngày còn lại (để tham chiếu)
+  const otherSold = otherDays.length ? otherDays.reduce((s, i) => s + ag.sold[i], 0) / otherDays.length : 0;
   let avgSold = 0, nSold = 0; for (let i = 1; i < ND; i++) if (ag.n[i]) { avgSold += ag.sold[i]; nSold++; } avgSold = nSold ? avgSold / nSold : 0;
   const ds = discountStats(arr), b0 = ds.bands[0].sellP, best = ds.bands.slice().sort((a, b) => b.sellP - a.sellP)[0], maxSell = Math.max(...ds.bands.map(b => b.sellP), 1);
   const note = t => `<div style="margin:-2px 0 4px;font-size:11.5px;color:var(--muted)">${t}</div>`;
   const sg = (v, u) => (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + fmt(Math.abs(v), 1) + u;
   const empty = '<div class="empty">Danh mục đang chọn chưa có dữ liệu giá hằng ngày</div>';
+  // Hiệu quả giảm giá: nút chuyển giữa % sản phẩm có bán và lượt bán trung bình (sản lượng) theo từng mức giảm
+  const dk = state.discMetric === 'v' ? 'avg' : 'sellP', bestD = ds.bands.slice().sort((a, b) => b[dk] - a[dk])[0], baseD = ds.bands[0][dk];
+  const maxD = Math.max(...ds.bands.map(b => b[dk]), 1e-9), fmtD = v => dk === 'avg' ? fmt(v, 2) : pct(v);
+  const discSeg = `<div class="dseg" role="group" aria-label="Chỉ số">${[['p', '% sản phẩm có bán'], ['v', 'Lượt bán trung bình']].map(([k, l]) =>
+    `<button type="button" class="${state.discMetric === k ? 'active' : ''}" data-discmetric="${k}">${l}</button>`).join('')}</div>`;
+  const thin = ds.bands.filter(b => b.n < 1000).map(b => b.l);
+  const dn = ds.bands.slice(4).reduce((s, b) => s + b.n, 0), deepAvg = dn ? ds.bands.slice(4).reduce((s, b) => s + b.n * b.avg, 0) / dn : 0;
+  const bestAvg = ds.bands.slice().sort((a, b) => b.avg - a.avg)[0];
+  const deepTxt = dn && ds.bands[0].avg && deepAvg < bestAvg.avg ? 'Giảm sâu hơn không đi kèm sản lượng cao hơn.' : '';
+  const discNote = deepTxt + (thin.length ? ` Mức ${thin.join(', ')} có ít quan sát. ` : ' ') + 'Chưa có giá vốn nên chưa đo được biên lợi nhuận.';
 
-  // Diễn biến theo ngày: lượt bán / sản phẩm giảm giá / hết hàng
-  const m = ['s', 'd', 'o'].includes(state.trendMetric) ? state.trendMetric : 's';
-  const val = i => m === 's' ? ag.sold[i] : m === 'd' ? discP(i) : oosP(i);
-  // Biểu đồ đường theo ngày. Lượt bán dao động mạnh nên vẽ thêm đường trung bình trượt 7 ngày (từ ngày thứ 4 trở đi) để thấy xu hướng.
-  const from = m === 's' ? 1 : 0, pts = [];
-  for (let i = from; i < ND; i++) { const v = val(i);
-    pts.push({ x: dayTxt(i), v, tip: `${dayTxt(i, true)}: ${m === 's' ? fmt(v) + ' lượt bán' : pct(v, 1)}` }); }
-  const maLine = m === 's' ? pts.map((p, k) => { const w = pts.slice(Math.max(0, k - 6), k + 1); return w.length >= 4 ? w.reduce((s, q) => s + q.v, 0) / w.length : null; }) : [];
-  const lineSvg = lineChart(pts, { ma: maLine, mark: i11 >= from ? i11 - from : -1, markLabel: '11/11', color: m === 'o' ? 'var(--bad)' : 'var(--bar)',
-    fy: (g, st) => m === 's' ? (st >= 1000 ? fmt(g / 1000, 0) + 'k' : fmt(g)) : fmt(g, st < 1 ? 1 : 0) + '%' });
-  const legend = m === 's' ? '<div class="legend" style="justify-content:flex-end"><span><i style="background:#BFD8F7"></i>Theo ngày</span><span><i style="background:var(--bar)"></i>Trung bình 7 ngày</span></div>' : '';
-  const seg = `<div class="dseg" role="group" aria-label="Chỉ số">${[['s', 'Lượt bán'], ['d', 'Sản phẩm giảm giá'], ['o', 'Hết hàng']].map(([k, l]) =>
-    `<button type="button" class="${m === k ? 'active' : ''}" data-trendmetric="${k}">${l}</button>`).join('')}</div>`;
-  const NOTE = { s: 'Tổng lượt bán mỗi ngày của các sản phẩm đang theo dõi; số liệu “đã bán” cập nhật theo đợt nên dao động mạnh giữa các ngày',
-                 d: 'Tỷ lệ sản phẩm đang giảm giá mỗi ngày', o: 'Tỷ lệ sản phẩm hết hàng mỗi ngày' };
-  const dailyCard = card('Diễn biến theo ngày', tag(dayTxt(0, true) + ' – ' + dayTxt(last, true)),
-    has ? seg + note(NOTE[m]) + legend + lineSvg : empty);
+  // Dữ liệu giá niêm yết theo ngày (giá bán, mức giảm giá theo danh mục)
+  const PM = priceModel(dayDate(iSel)), p11 = PM.ok ? price11(PM) : null;
+  const pmV = f => PM.ok ? Array.from({ length: ND }, (_, d) => d < PM.nd && PM.A.n[d] ? f(d) : null) : [];
 
-  // Hiệu ứng ngày 11/11: so với trung bình các ngày còn lại
-  const hit = i11 >= 0 && ag.n[i11] > 0, avgOther = meanOf(i => ag.sold[i], 1), ratio = hit && avgOther ? ag.sold[i11] / avgOther : 0;
-  const verdict = ratio >= 1.05 ? 'Lượt bán ngày 11/11 cao hơn mức trung bình các ngày khác' : ratio <= 0.95
-    ? 'Chưa ghi nhận lượt bán tăng trong ngày 11/11 so với các ngày khác' : 'Lượt bán ngày 11/11 ngang mức trung bình các ngày khác';
-  const effRows = hit ? [
-    ['Lượt bán', fmt(ag.sold[i11]), fmt(avgOther), sg((ratio - 1) * 100, '%')],
-    ['Sản phẩm giảm giá', pct(discP(i11)), pct(meanOf(discP)), sg(discP(i11) - meanOf(discP), ' điểm %')],
-    ['Mức giảm trung bình', pct(discAvg(i11)), pct(meanOf(discAvg)), sg(discAvg(i11) - meanOf(discAvg), ' điểm %')],
-    ['Hết hàng', pct(oosP(i11)), pct(meanOf(oosP)), sg(oosP(i11) - meanOf(oosP), ' điểm %')]] : [];
-  const effCard = card('Hiệu ứng ngày 11/11', '', hit
-    ? `<div class="par col"><div class="stat"><span class="big">× ${fmt(ratio, 1)}</span><span class="s">lượt bán ngày 11/11 so với trung bình các ngày khác</span></div>
-       <div>${table([{ h: 'Chỉ số', f: r => r[0] }, { h: 'Ngày 11/11', f: r => r[1], r: 1 }, { h: 'TB ngày khác', f: r => r[2], r: 1 }, { h: 'Chênh lệch', f: r => r[3], r: 1 }], effRows)}</div></div>` + note(verdict)
-    : '<div class="empty">Chưa có dữ liệu ngày 11/11 với bộ lọc hiện tại</div>');
+  // ---------- Chuỗi theo ngày (null = không có dữ liệu; ngày đầu chuỗi không có số bán trong ngày) ----------
+  const sSold = Array.from({ length: ND }, (_, i) => i >= 1 && ag.n[i] ? ag.sold[i] : null);
+  const sShare = Array.from({ length: ND }, (_, i) => ag.n[i] ? discP(i) : null);
+  const sPrice = pmV(d => PM.av('pi', d)), sDisc = pmV(d => PM.av('dl', d)), sReal = pmV(d => PM.av('dv', d));
 
-  // Lượt bán trung bình mỗi ngày theo danh mục
-  const catD = new Map();
-  for (const x of arr) if (x.sr) {
-    let o = catD.get(x.c); if (!o) { o = { name: RAW.cats[x.c], c: x.c, s: 0, n: 0, disc: 0 }; catD.set(x.c, o); }
-    o.n++; if (x.disc > 0) o.disc++;
-    for (let i = 1; i < ND; i++) if (x.sr[i] >= 0) { const u = unpackDay(x.sr[i]); if (u.sold > 0) o.s += u.sold; }
+  // ---------- Xu hướng chính: so tuần đầu với tuần cuối, kèm đường mini và kết luận ----------
+  const tPrice = trendInfo(sPrice.map((v, i) => i >= 1 ? v : null), 'rel'), tDisc = trendInfo(sDisc, 'pp'), tShare = trendInfo(sShare, 'pp'), tSold = trendInfo(sSold, 'rel');
+  const tCard = (label, t, fmtV, mode) => !t
+    ? `<div class="tcard"><span class="tl">${label}</span><span class="tv">—</span><span class="td">Chưa có dữ liệu</span></div>`
+    : `<div class="tcard"><span class="tl">${label}</span><span class="tv">${fmtV(t.last)}</span>
+        <span class="td"><b class="${t.dir > 0 ? 'up' : t.dir < 0 ? 'dn' : 'fl'}">${t.dir > 0 ? '▲' : t.dir < 0 ? '▼' : '▬'} ${sg(t.delta, mode === 'pp' ? ' điểm %' : '%')}</b> so với tuần đầu (${fmtV(t.first)})</span>
+        <span class="tb">${t.label}</span></div>`;
+  const tcards = `<div class="tcards">${tCard('Giá bán trung bình (chỉ số)', tPrice, v => fmt(v, 1), 'rel')}${tCard('Mức giảm giá hiển thị', tDisc, v => pct(v, 1), 'pp')}`
+    + `${tCard('Sản phẩm đang giảm giá', tShare, v => pct(v, 1), 'pp')}${tCard('Lượt bán mỗi ngày', tSold, v => fmt(v), 'rel')}</div>`;
+  const lc = s => s.charAt(0).toLowerCase() + s.slice(1);
+  const trendVerdict = [tPrice && `Giá bán ${lc(tPrice.label)} (${sg(tPrice.delta, '%')})`, tDisc && `mức giảm giá ${lc(tDisc.label)} (${sg(tDisc.delta, ' điểm %')})`,
+    tSold && `lượt bán ${lc(tSold.label)}`].filter(Boolean).join('; ');
+
+  // ---------- Biểu đồ chính: bốn nút chọn ----------
+  const m = ['p', 'm', 's', 'r'].includes(state.trendMetric) && (PM.ok || state.trendMetric === 's') ? state.trendMetric : (PM.ok ? 'p' : 's');
+  const labels = Array.from({ length: ND }, (_, i) => dayTxt(i)), CATCOL = ['#1570D6', '#F59E0B', '#10B981', '#8B5CF6'];
+  // Mọi đường trong biểu đồ là một trong 4 danh mục ưu tiên; màu cố định theo thứ tự tên danh mục (không đổi khi lọc một danh mục)
+  const catColor = name => CATCOL[[...PM.P.cats].sort((a, b) => a.localeCompare(b, 'vi')).indexOf(name) % 4];
+  const catLines = f => PM.ok ? [...PM.byCat.entries()].sort((a, b) => PM.P.cats[a[0]].localeCompare(PM.P.cats[b[0]], 'vi')).map(([c, g]) =>
+    ({ name: PM.P.cats[c], color: catColor(PM.P.cats[c]), w: 2.4, vals: Array.from({ length: ND }, (_, d) => g[d] ? f(g[d]) : null) })) : [];
+  // Lượt bán mỗi ngày theo từng danh mục (cộng từ các sản phẩm đang lọc)
+  const soldLines = () => { const by = new Map(); for (const x of arr) if (x.sr && PM.ok && PM.P.cats.includes(RAW.cats[x.c])) { if (!by.has(x.c)) by.set(x.c, []); by.get(x.c).push(x); }
+    return [...by.entries()].map(([c, xs]) => { const a2 = dailyAgg(xs); return { name: RAW.cats[c], color: catColor(RAW.cats[c]), w: 2.4, vals: Array.from({ length: ND }, (_, i) => i >= 1 && a2.n[i] ? a2.sold[i] : null) }; })
+      .sort((p, q) => p.name.localeCompare(q.name, 'vi')); };
+  const catNote = (ls, mode, unit) => 'Thay đổi so với tuần đầu: ' + ls.map(l => { const t = trendInfo(l.vals.map((v, i) => i >= 1 ? v : null), mode); return t ? `${l.name} <b>${sg(t.delta, unit)}</b>` : null; }).filter(Boolean).join(' · ') + '.';
+  // Lượt bán theo ngày dao động vì Tiki cập nhật số "đã bán" theo đợt: chỉ ra thứ trong tuần bị dồn lượt bán để người xem đọc theo tuần
+  const wdS = [0, 0, 0, 0, 0, 0, 0], wdN = [0, 0, 0, 0, 0, 0, 0]; for (let i = 1; i < ND; i++) if (ag.n[i]) { const k = dayDate(i).getDay(); wdS[k] += ag.sold[i]; wdN[k]++; }
+  const wdA = wdS.map((s, k) => wdN[k] ? s / wdN[k] : 0), wdMax = wdA.indexOf(Math.max(...wdA)), WDN = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  const wdNote = Math.max(...wdA) > avgSold * 1.6 ? ` Lượt bán dồn vào ${WDN[wdMax]} (trung bình ${fmt(wdA[wdMax])}, so với ${fmt(avgSold)} chung) vì Tiki cập nhật số “đã bán” theo đợt; nên đọc theo tuần, đừng đọc từng ngày.` : '';
+  let lines = [], fy = (v, st) => fmt(v, st < 1 ? 1 : 0), zero = false, noteTxt = '';
+  if (m === 'p') {
+    lines = catLines(g => g.pi);
+    noteTxt = `Chỉ số giá bán: 100 = giá ngày ${dayTxt(0)}.`;
+  } else if (m === 'm') {
+    fy = (v, st) => fmt(v, st < 1 ? 1 : 0) + '%'; lines = catLines(g => g.dl);
+    noteTxt = 'Mức giảm giá hiển thị trung bình trên trang sản phẩm.';
+  } else if (m === 'r') {
+    fy = (v, st) => fmt(v, st < 1 ? 1 : 0) + '%';
+    lines = catLines(g => g.dv);
+    noteTxt = `Giảm giá thực = so với giá niêm yết ngày ${dayTxt(0)}. Thấp hơn mức giảm giá hiển thị nghĩa là giá niêm yết đã được nâng lên.`;
+  } else {
+    const fit = linFit(sSold); zero = true; fy = (v, st) => st >= 1000 ? fmt(v / 1000, 0) + 'k' : fmt(v);
+    lines = soldLines();
+    noteTxt = `Tổng các danh mục: trung bình ≈ ${fmt(avgSold)} lượt bán mỗi ngày (${ND - 1} ngày). Đường xu hướng có R² = ${fmt(fit.r2, 2)}${fit.r2 < 0.15 ? ' (rất thấp: chưa có xu hướng tăng hay giảm)' : ''}.` + wdNote;
   }
-  const catRows = [...catD.values()].map(o => ({ ...o, dl: o.s / (ND - 1) })).sort((a, b) => b.dl - a.dl);
-  const years = []; for (let y = 2017; y <= 2026; y++) years.push({ y, n: arr.filter(x => x.y === y).length });
-  const maxY = Math.max(...years.map(y => y.n), 1);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const EVENTS = [['2026-11-11', 'Ngày đôi 11.11'], ['2026-11-27', 'Black Friday'], ['2026-12-12', 'Ngày đôi 12.12'], ['2027-01-01', 'Năm mới'],
-                  ['2027-01-27', 'Trước Tết (10 ngày)'], ['2027-02-06', 'Tết Đinh Mùi'], ['2027-03-03', 'Ngày đôi 3.3']]
-    .map(([d, e]) => { const dt = new Date(d + 'T00:00:00'); return { d: dt, e, left: Math.round((dt - today) / 864e5) }; }).filter(e => e.left >= 0);
+  const tabs = PM.ok ? [['p', 'Giá bán'], ['m', 'Mức giảm giá'], ['r', 'Giảm giá thực'], ['s', 'Lượt bán']] : [['s', 'Lượt bán']];
+  const seg = `<div class="dseg" role="group" aria-label="Chỉ số">${tabs.map(([k, l]) =>
+    `<button type="button" class="${m === k ? 'active' : ''}" data-trendmetric="${k}">${l}</button>`).join('')}</div>`;
 
-  return head('04 · Xu hướng', 'Kế hoạch khuyến mãi', 'Giảm giá, lượt bán và tình trạng hết hàng thay đổi thế nào theo ngày, và các mốc khuyến mãi sắp tới.') +
-    kpiRow([['Lượt bán mỗi ngày', has ? '≈ ' + fmt(avgSold) : '—', 'trung bình ' + (ND - 1) + ' ngày'], ['Đang giảm giá', has ? pct(discP(last)) : '—', 'sản phẩm'],
-            ['Mức giảm trung bình', has ? pct(discAvg(last)) : '—', 'sản phẩm có giảm giá'],
-            ['Hết hàng', has ? pct(oosP(last)) : '—', has ? (oosP(last) >= oosP(0) ? 'tăng' : 'giảm') + ' từ ' + pct(oosP(0)) + ' đầu kỳ' : '', has && oosP(last) > oosP(0) + 1],
-            ['Mốc khuyến mãi gần nhất', EVENTS[0] ? (EVENTS[0].left === 0 ? 'Hôm nay' : 'Còn ' + EVENTS[0].left + ' ngày') : '—', EVENTS[0] ? EVENTS[0].e : '']]) +
+  // Số liệu theo tuần (khung chi tiết): mỗi tuần 7 ngày kể từ ngày thứ hai của chuỗi
+  const avgOf = (vals, idx) => { const v = idx.map(i => vals[i]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const wkRows = []; for (let st = 1; st < ND; st += 7) { const idx = []; for (let i = st; i < Math.min(st + 7, ND); i++) idx.push(i);
+    wkRows.push({ lab: `${dayTxt(idx[0])}–${dayTxt(idx[idx.length - 1])}${idx.length < 7 ? ` (${idx.length} ngày)` : ''}`, price: avgOf(sPrice, idx), disc: avgOf(sDisc, idx), share: avgOf(sShare, idx), sold: avgOf(sSold, idx) }); }
+  const dash = (v, f) => v == null ? '—' : f(v);
+  DRAWERS.trwk = { title: 'Số liệu theo tuần', html: note('Trung bình mỗi tuần (7 ngày) của các sản phẩm đang theo dõi giá hằng ngày. Chỉ số giá bán: 100 = ngày ' + dayTxt(0) + '.') + table([
+    { h: 'Tuần', f: r => r.lab }, { h: 'Giá bán (chỉ số)', f: r => dash(r.price, v => fmt(v, 1)), r: 1 }, { h: 'Mức giảm giá', f: r => dash(r.disc, v => pct(v, 1)), r: 1 },
+    { h: 'SP đang giảm giá', f: r => dash(r.share, v => pct(v, 1)), r: 1 }, { h: 'Lượt bán/ngày', f: r => dash(r.sold, v => fmt(v)), r: 1 }], wkRows) };
+  const dailyCard = card('Diễn biến theo ngày', tag(dayTxt(0, true) + ' – ' + dayTxt(last, true)), !has ? empty
+    : seg + note(noteTxt) + legendHtml(lines) + trendChart(lines, { labels, mark: iSel, markLabel: selTxt, fy, zero })
+      + `<button type="button" class="more" data-drawer="trwk">Xem số liệu theo tuần ▸</button>`);
+
+  // Ngày đã chọn (mặc định 11/11): so với trung bình các ngày còn lại (lượt bán, giảm giá), kèm kết luận về giá niêm yết; bảng theo danh mục mở ở khung bên phải
+  const hit = iSel >= 0 && ag.n[iSel] > 0 && prior.length > 0, avgOther = meanOf(i => ag.sold[i]), ratio = hit && avgOther ? ag.sold[iSel] / avgOther : 0;
+  const effRows = hit ? [
+    ['Lượt bán', fmt(ag.sold[iSel]), fmt(avgOther), sg((ratio - 1) * 100, '%')],
+    ['Sản phẩm giảm giá', pct(discP(iSel)), pct(meanOf(discP)), sg(discP(iSel) - meanOf(discP), ' điểm %')],
+    ['Mức giảm trung bình', pct(discAvg(iSel)), pct(meanOf(discAvg)), sg(discAvg(iSel) - meanOf(discAvg), ' điểm %')]] : [];
+  DRAWERS.tr11 = p11 ? { title: `Giá trước và sau ngày ${selTxt} theo danh mục`, html: p11.table } : null;
+  const effCard = card(selEvt ? `${selEvt} ${selTxt}` : `Ngày ${selTxt}`, '', hit
+    ? `<div class="par col"><div class="stat"><span class="big">× ${fmt(ratio, 1)}</span><span class="s">lượt bán ngày ${selTxt} so với trung bình ${prior.length} ngày liền trước (công thức mục 2.4.4 của báo cáo)${otherSold ? `; so với trung bình mọi ngày còn lại: × ${fmt(ag.sold[iSel] / otherSold, 2)}` : ''}</span></div>
+       <div>${table([{ h: 'Chỉ số', f: r => r[0] }, { h: selTxt, f: r => r[1], r: 1 }, { h: `${prior.length} ngày trước`, f: r => r[2], r: 1 }, { h: 'Chênh lệch', f: r => r[3], r: 1 }], effRows)}</div></div>`
+      + (p11 ? note(p11.verdict) + `<button type="button" class="more" data-drawer="tr11">Xem theo danh mục · ${p11.nrows} ▸</button>` : '')
+    : `<div class="empty">${prior.length ? `Chưa có dữ liệu ngày ${selTxt} với bộ lọc hiện tại` : `Chưa có ngày liền trước để so sánh với ngày ${selTxt}`}</div>`);
+
+  const discCard = card('Giảm giá sâu có thúc đẩy bán ra không', tag('Toàn bộ kỳ'), ds.valid.length ?
+    `${discSeg}<div class="par col"><div class="stat"><span class="big">× ${fmt(bestD[dk] / (baseD || 1), 1)}</span><span class="s">${dk === 'avg' ? 'lượt bán trung bình mỗi sản phẩm-ngày' : 'tỷ lệ sản phẩm có bán trong ngày'} khi giảm ${bestD.l} so với không giảm (${fmtD(bestD[dk])} so với ${fmtD(baseD)})</span></div>
+     <div>${vcols(ds.bands.map(b => ({ l: b.l, v: b[dk], t: fmtD(b[dk]), cls: b[dk] >= maxD * 0.85 ? 'hi' : '', attr: `title="${fmt(b.n)} sản phẩm-ngày"` })), maxD, 100)}</div></div>
+     ${note(discNote)}` : empty);
+
+  return head('04 · Xu hướng', 'Kế hoạch khuyến mãi', 'Giảm giá và lượt bán thay đổi thế nào theo ngày, quanh các ngày khuyến mãi lớn.') +
+    tcards +
     dailyCard +
-    `<div class="grid2">
-      ${card('Mức giảm giá và tỷ lệ sản phẩm bán ra', '', ds.valid.length ?
-        `<div class="par col"><div class="stat"><span class="big">× ${fmt(best.sellP / (b0 || 1), 1)}</span><span class="s">tỷ lệ sản phẩm có bán trong ngày khi giảm ${best.l} so với không giảm giá</span></div>
-         <div>${vcols(ds.bands.map(b => ({ l: b.l, v: b.sellP, t: pct(b.sellP), cls: b.sellP >= maxSell * 0.85 ? 'hi' : '' })), maxSell, 110)}</div></div>` : empty)}
-      ${effCard}
-    </div>
-    <div class="grid2">
-      ${card('Lượt bán mỗi ngày theo danh mục', '', catRows.length ? note('Trung bình ' + (ND - 1) + ' ngày và tỷ lệ sản phẩm đang giảm giá; chỉ gồm danh mục có theo dõi giá hằng ngày')
-        + hbars(catRows.map(c => ({ label: c.name, v: c.dl, t: fmt(c.dl), s: pct(c.disc / c.n * 100, 0), click: c.c })), catRows[0].dl, { lw: 150, w: 46, fill: true }) : '<div class="empty">Không có dữ liệu</div>')}
-      ${card('Lịch khuyến mãi sắp tới', tag('Cần chuẩn bị'), table([
-        { h: 'Ngày', f: e => e.d.toLocaleDateString('vi-VN') }, { h: 'Sự kiện', f: e => e.e },
-        { h: 'Còn lại', f: e => `<span class="days">${e.left === 0 ? 'Hôm nay' : e.left + ' ngày'}</span>`, r: 1 },
-        { h: 'Việc cần làm', f: e => e.left <= 7 ? 'Bật mã giảm giá' : e.left <= 30 ? 'Kiểm tra tồn kho' : 'Lên kế hoạch nhập hàng' }], EVENTS))}
-    </div>` +
-    card('Sản phẩm mới lên sàn theo năm', '', vcols(years.map(y => ({ l: String(y.y), v: y.n, t: fmt(y.n / 1000, 1) + 'k', cls: y.n === maxY ? 'hi' : '' })), maxY, 120) + '<span class="note">Năm 2026: cập nhật đến ngày mới nhất</span>');
+    `<div class="grid2">${effCard}${discCard}</div>`;
 }
 
-// Phương án dự phòng khi chưa có chuỗi theo ngày: dùng dữ liệu gần nhất
+// Phương án dự phòng khi chưa có chuỗi theo ngày: dùng cửa sổ cố định 18–21/10 như trước
 function pageTrendLegacy(arr) {
   const ds = discountStats(arr);
   const maxSell = Math.max(...ds.bands.map(b => b.sellP), 1);
@@ -1073,19 +1411,19 @@ function pageTrendLegacy(arr) {
     kpiRow([['Lượt bán mỗi ngày', ds.valid.length ? '≈ ' + fmt(ds.perDay) : '—'], ['Đang giảm giá', ds.d.length ? pct(ds.discP) : '—', 'sản phẩm'],
             ['Mức giảm trung bình', ds.d.length ? pct(ds.discAvg) : '—', 'sản phẩm có giảm giá'], ['Hết hàng', ds.d.length ? pct(ds.oosP) : '—', 'sản phẩm', ds.oosP > 2],
             ['Mốc khuyến mãi gần nhất', EVENTS[0] ? (EVENTS[0].left === 0 ? 'Hôm nay' : 'Còn ' + EVENTS[0].left + ' ngày') : '—', EVENTS[0] ? EVENTS[0].e : '']]) +
-    card('Mức giảm giá và tỷ lệ sản phẩm bán ra', tag('Dữ liệu giá gần nhất'), ds.valid.length ?
+    card('Mức giảm giá và tỷ lệ sản phẩm bán ra', tag('Dữ liệu giá 18–21/10/2026'), ds.valid.length ?
       `<div class="par"><div class="stat"><span class="big">× ${fmt(best.sellP / (b0 || 1), 1)}</span><span class="s">tỷ lệ bán ra khi giảm ${best.l} so với không giảm giá</span></div>
        <div>${vcols(ds.bands.map(b => ({ l: b.l, v: b.sellP, t: pct(b.sellP), cls: b.sellP >= maxSell * 0.85 ? 'hi' : '' })), maxSell, 110)}</div></div>`
       : '<div class="empty">Danh mục đang chọn chưa có dữ liệu giá hằng ngày</div>') +
     `<div class="grid2">
-      ${card('Lượt bán mỗi ngày theo danh mục', '', catRows.length ? `<div style="margin:-4px 0 8px;font-size:11.5px;color:var(--muted)">Lượt bán mỗi ngày và tỷ lệ sản phẩm đang giảm giá của danh mục</div>` + hbars(catRows.map(c => ({ label: c.name, v: c.dl, t: fmt(c.dl), s: pct(c.disc / c.n * 100, 0), click: c.c })), catRows[0].dl, { lw: 150 }) : '<div class="empty">Không có dữ liệu</div>')}
+      ${card('Lượt bán mỗi ngày theo danh mục', '', catRows.length ? `<div style="margin:-4px 0 8px;font-size:11.5px;color:var(--muted)">Lượt bán mỗi ngày và tỷ lệ sản phẩm đang giảm giá của danh mục</div>` + hbars(catRows.map(c => ({ label: c.name, v: c.dl, t: fmt(c.dl / 3), s: pct(c.disc / c.n * 100, 0), click: c.c })), catRows[0].dl, { lw: 150 }) : '<div class="empty">Không có dữ liệu</div>')}
       ${card('Lịch khuyến mãi sắp tới', tag('Cần chuẩn bị'), table([
         { h: 'Ngày', f: e => e.d.toLocaleDateString('vi-VN') }, { h: 'Sự kiện', f: e => e.e },
         { h: 'Còn lại', f: e => `<span class="days">${e.left === 0 ? 'Hôm nay' : e.left + ' ngày'}</span>`, r: 1 },
         { h: 'Việc cần làm', f: e => e.left <= 7 ? 'Bật mã giảm giá' : e.left <= 30 ? 'Kiểm tra tồn kho' : 'Lên kế hoạch nhập hàng' }], EVENTS))}
     </div>
     <div class="grid2">
-      ${card('Sản phẩm mới lên sàn theo năm', '', vcols(years.map(y => ({ l: String(y.y), v: y.n, t: fmt(y.n / 1000, 1) + 'k', cls: y.n === maxY ? 'hi' : '' })), maxY, 120) + '<span class="note">Năm 2026: cập nhật đến ngày mới nhất</span>')}
+      ${card('Sản phẩm mới lên sàn theo năm', '', vcols(years.map(y => ({ l: String(y.y), v: y.n, t: fmt(y.n / 1000, 1) + 'k', cls: y.n === maxY ? 'hi' : '' })), maxY, 120) + '<span class="note">2026: đến tháng 10</span>')}
       ${card('Mùa vụ và mức tăng ngày 11/11', tag('Chưa có dữ liệu', 'wait'), '<div class="empty">Chưa đủ dữ liệu theo mùa vụ để phân tích.</div>')}
     </div>`;
 }
@@ -1095,11 +1433,24 @@ function pageTrendLegacy(arr) {
    ===================================================================== */
 const RENDER = { ov: pageOverview, mk: pageMarket, bh: pageBehavior, rv: pageReview, tr: pageTrend };
 
+// Ô Danh mục: trang Xu hướng chỉ liệt kê 4 danh mục có theo dõi giá hằng ngày; các trang khác liệt kê tất cả
+let catOptMode = null;
+const trackedCats = () => RAW.pc && RAW.pc.cats ? RAW.pc.cats.map(n => RAW.cats.indexOf(n)).filter(i => i >= 0) : [];
+function fillCatOptions() {
+  const tr = state.page === 'tr' && trackedCats().length > 0;
+  if (catOptMode === tr) return; catOptMode = tr;
+  const idx = tr ? trackedCats() : RAW.cats.map((n, i) => i);
+  const order = idx.map(i => [RAW.cats[i], i]).sort((a, b) => a[0].localeCompare(b[0], 'vi'));
+  document.getElementById('fCat').innerHTML = `<option value="-1">${tr ? 'Danh mục ưu tiên' : 'Tất cả danh mục'}</option>` + order.map(([n, i]) => `<option value="${i}">${esc(n)}</option>`).join('');
+}
 function initFilters() {
-  const footEl = document.querySelector('.foot');
-  if (footEl) footEl.innerHTML = `Tiki.vn · Cập nhật ngày <b>${lastDateTxt}</b> · Không gồm Voucher`;
-  const order = RAW.cats.map((n, i) => [n, i]).sort((a, b) => a[0].localeCompare(b[0], 'vi'));
-  document.getElementById('fCat').innerHTML = '<option value="-1">Tất cả danh mục</option>' + order.map(([n, i]) => `<option value="${i}">${esc(n)}</option>`).join('');
+  fillCatOptions();
+  if (HAS_SERIES) document.getElementById('fDay').innerHTML = Array.from({ length: ND - 1 }, (_, k) => k + 1).map(i =>
+    `<option value="${i}">${dayTxt(i)}${EVT_NAMES[isoKey(dayDate(i))] ? ' · ' + EVT_NAMES[isoKey(dayDate(i))] : ''}</option>`).join('');
+  if (HAS_MONTH) {
+    document.getElementById('fMonthBox').style.display = '';
+    document.getElementById('fMonth').innerHTML = `<option value="cur">${monthName(RAW.mo.cur)} (mới nhất)</option><option value="prev">${monthName(RAW.mo.prev)}</option>`;
+  }
   document.getElementById('fGrp').innerHTML = '<option value="-1">Tất cả</option>' + GROUPS.map((g, i) => `<option value="${i}">${g}</option>`).join('');
   document.getElementById('fPb').innerHTML = '<option value="-1">Tất cả</option>' + PBANDS.map((g, i) => `<option value="${i}">${g}</option>`).join('');
   const agg = new Map(); for (const x of ALL) agg.set(x.b, (agg.get(x.b) || 0) + x.s);
@@ -1109,6 +1460,8 @@ function initFilters() {
 function render() {
   document.getElementById('nav').innerHTML = PAGES.map(p => `<button type="button" class="tab ${p.id === state.page ? 'active' : ''}" data-page="${p.id}"><span class="no">${p.no}</span>${p.name}</button>`).join('');
   document.querySelectorAll('#topn button').forEach(b => b.classList.toggle('active', +b.dataset.n === state.topn));
+  if (state.page === 'tr' && state.cat >= 0 && !trackedCats().includes(state.cat) && trackedCats().length) state.cat = -1;   // danh mục không có theo dõi giá hằng ngày
+  fillCatOptions();
   document.getElementById('fCat').value = state.cat; document.getElementById('fGrp').value = state.grp;
   document.getElementById('fPb').value = state.pb; document.getElementById('fBrand').value = state.brand;
 
@@ -1117,6 +1470,12 @@ function render() {
   if (state.cat >= 0) chips.push(RAW.cats[state.cat]); if (state.grp >= 0) chips.push(GROUPS[state.grp]);
   if (state.pb >= 0) chips.push(PBANDS[state.pb]); if (state.brand) chips.push(state.brand);
   const chipBox = document.getElementById('chips');
+  // Trang Xu hướng dùng ô "Ngày" thay cho ô "Tháng"; các trang khác dùng ô "Tháng"
+  const onTrend = state.page === 'tr';
+  document.getElementById('fMonthBox').style.display = HAS_MONTH && !onTrend ? '' : 'none';
+  document.getElementById('fDayBox').style.display = HAS_SERIES && onTrend ? '' : 'none';
+  if (HAS_SERIES) document.getElementById('fDay').value = trSelDay();
+  document.getElementById('fMonth') && (document.getElementById('fMonth').value = state.month);
   chipBox.style.display = chips.length ? '' : 'none';
   chipBox.innerHTML = chips.length ? 'Đang lọc: ' + chips.map(c => `<span class="chip">${esc(c)}</span>`).join('') + ` · ${fmt(arr.length)} sản phẩm` : '';
   const contentBox = document.getElementById('content');
@@ -1127,11 +1486,17 @@ function render() {
   const topUsed = state.page === 'mk' || state.page === 'rv';
   // cả cụm (Top N + nút đặt lại) chỉ hiện ở các trang có Top N
   document.getElementById('tools').style.display = topUsed ? '' : 'none';
+  renderDrawer(arr);
 }
+document.getElementById('drawerOv').addEventListener('click', closeDrawer);
+document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.drawer) closeDrawer(); });
 
 document.getElementById('nav').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b) { state.page = b.dataset.page; document.getElementById('main').scrollTop = 0; render(); } });
 document.getElementById('topn').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { state.topn = +b.dataset.n; render(); } });
-document.getElementById('reset').addEventListener('click', () => { Object.assign(state, { cat: -1, grp: -1, pb: -1, brand: '', topn: 10, pareto: 80, sortKey: 's', sortDir: -1, catAll: false, expand: {}, donut: 's', sellerMetric: 'sP', lowTab: 'g', lowMetric: 'n', trendMetric: 's' }); render(); });
+document.getElementById('fDay').addEventListener('change', e => { state.trDay = +e.target.value; render(); });
+document.getElementById('fMonth').addEventListener('change', e => { state.month = e.target.value === 'prev' ? 'prev' : 'cur'; applyMonth(); render(); });
+document.getElementById('reset').addEventListener('click', () => { state.month = 'cur'; applyMonth(); Object.assign(state, { cat: -1, grp: -1, pb: -1, brand: '', topn: 10, pareto: 80, sortKey: 's', sortDir: -1, catAll: false, expand: {}, donut: 's', sellerMetric: 'sP', lowTab: 'g', lowMetric: 'n', lowDim: 'c', trendMetric: 'p', discMetric: 'p' }); render(); });
 document.getElementById('fCat').addEventListener('change', e => { state.cat = +e.target.value; render(); });
 document.getElementById('fGrp').addEventListener('change', e => { state.grp = +e.target.value; render(); });
 document.getElementById('fPb').addEventListener('change', e => { state.pb = +e.target.value; render(); });
@@ -1140,7 +1505,10 @@ document.getElementById('content').addEventListener('click', e => {
   const tg = e.target.closest('[data-toggle="cat"]'); if (tg) { state.catAll = !state.catAll; render(); return; }
   const dn = e.target.closest('[data-donut]'); if (dn) { state.donut = dn.dataset.donut; render(); return; }
   const lt = e.target.closest('[data-lowtab]'); if (lt) { state.lowTab = lt.dataset.lowtab; render(); return; }
+  const ld = e.target.closest('[data-lowdim]'); if (ld) { state.lowDim = ld.dataset.lowdim; render(); return; }
   const lm = e.target.closest('[data-lowmetric]'); if (lm) { state.lowMetric = lm.dataset.lowmetric; render(); return; }
+  const dr = e.target.closest('[data-drawer]'); if (dr) { state.drawer = dr.dataset.drawer; render(); return; }
+  const dmt = e.target.closest('[data-discmetric]'); if (dmt) { state.discMetric = dmt.dataset.discmetric; render(); return; }
   const tm = e.target.closest('[data-trendmetric]'); if (tm) { state.trendMetric = tm.dataset.trendmetric; render(); return; }
   const sm = e.target.closest('[data-smetric]'); if (sm) { state.sellerMetric = sm.dataset.smetric; render(); return; }
   const ex = e.target.closest('[data-expand]'); if (ex) { const k = ex.dataset.expand; state.expand[k] = !state.expand[k]; render(); return; }
@@ -1149,7 +1517,9 @@ document.getElementById('content').addEventListener('click', e => {
   const th = e.target.closest('[data-sort]'); if (th) { const k = th.dataset.sort; state.sortDir = state.sortKey === k ? -state.sortDir : -1; state.sortKey = k; render(); return; }
   const cat = e.target.closest('[data-cat]'); if (cat) { state.cat = +cat.dataset.cat; render(); }
 });
-document.getElementById('content').addEventListener('change', e => { if (e.target.id === 'pareto') { state.pareto = +e.target.value; render(); } });
+document.getElementById('content').addEventListener('change', e => {
+  if (e.target.id === 'pareto') { state.pareto = +e.target.value; render(); }
+});
 
 initFilters();
 render();
