@@ -85,7 +85,7 @@ def export_data_supabase():
     d_from = cfg.get("DAILY_FROM") or (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
     d_to = cfg.get("DAILY_TO") or datetime.now().strftime("%Y-%m-%d")
 
-    print("[Supabase] 1. Đang tải dữ liệu sản phẩm (vw_dash_product)...")
+    print("[Supabase] Đang tải dữ liệu sản phẩm (vw_dash_product)...")
     prod = get_supabase_rows(cfg, "vw_dash_product", f"select=*&category_id=neq.{VOUCHER}&order=product_id")
 
     cats, cat_idx = [], {}
@@ -127,7 +127,7 @@ def export_data_supabase():
 
         pid_idx[str(r["product_id"])] = i
 
-    print("[Supabase] 2. Đang tải chuỗi giá theo ngày (mv_dash_daily_series)...")
+    print("[Supabase] Đang tải chuỗi giá theo ngày (mv_dash_daily_series)...")
     dy_flat = []
     dy_products = 0
     dd_json = None
@@ -160,7 +160,7 @@ def export_data_supabase():
     d_flat = []
     seen_daily = set()
     if not use_series:
-        print("[Supabase] 3. Tải dữ liệu giá cố định (vw_daily_price_analysis)...")
+        print("[Supabase] Tải dữ liệu giá cố định (vw_daily_price_analysis)...")
         daily = get_supabase_rows(
             cfg,
             "vw_daily_price_analysis",
@@ -190,7 +190,7 @@ def export_data_supabase():
             disc = round(float(r.get("discount_rate") or 0))
             d_flat.extend([pid_idx[pk], disc, delta, oos])
 
-    print("[Supabase] 4. Đang tải số sao đánh giá (mv_dash_review_stars)...")
+    print("[Supabase] Đang tải số sao đánh giá (mv_dash_review_stars)...")
     rs_flat = []
     rs_products = 0
     try:
@@ -211,7 +211,7 @@ def export_data_supabase():
     except Exception as e:
         print(f"[CẢNH BÁO] Không tải được review stars: {e}")
 
-    print("[Supabase] 5. Đang tải khía cạnh phàn nàn (mv_dash_review_aspect)...")
+    print("[Supabase] Đang tải khía cạnh phàn nàn (mv_dash_review_aspect)...")
     asp_flat = []
     asp_products = 0
     try:

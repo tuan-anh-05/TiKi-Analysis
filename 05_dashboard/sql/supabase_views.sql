@@ -1,147 +1,126 @@
 -- =============================================================================
--- View/MV chỉ-đọc cho dashboard_v2 (chạy 1 lần trong Supabase → SQL Editor)
--- Không sửa/xóa bảng gốc. Cùng kiểu với vw_daily_price_analysis / vw_review_analysis
--- (view do postgres sở hữu nên anon đọc được mà không cần mở policy trên bảng gốc).
--- Logic bám sát export_data.py (nguồn CSV) để số liệu giữ nguyên ý nghĩa.
+-- Bổ sung cho dashboard_v2 (giai đoạn 2): chạy 1 lần trong Supabase → SQL Editor, SAU supabase_views.sql.
+-- Chỉ tạo view / materialized view mới, không sửa hay xóa bảng gốc. Chạy lại nhiều lần vẫn an toàn.
+--   1) vw_dash_product_prev   : số liệu sản phẩm ở snapshot THÁNG ĐẦU (để lọc theo tháng và so sánh giữa các tháng)
+--   2) vw_dash_seller_cmp     : so sánh giá Tiki Trading (1P) với người bán khác (3P) trên cùng một sản phẩm
+--   3) mv_dash_review_trust   : độ tin cậy đánh giá (đã mua hàng, có hình ảnh) theo số sao, danh mục, tháng
+--   4) mv_dash_price_cat_day  : giá niêm yết và mức giảm giá theo danh mục × ngày (phát hiện "tăng giá trước sale")
 -- =============================================================================
 
--- 1) Một dòng / sản phẩm: danh mục, nhóm người bán, giá, đã bán, điểm, thương hiệu, năm lên sàn.
---    seller_group: 0 = Tiki Trading (seller_id = 1), 1 = chính hãng (tên chứa official/chính hãng/flagship), 2 = thông thường.
---    seller_price = -1 khi không có người bán hiện tại.
---    Quy tắc chọn bản ghi: snapshot tháng mới nhất; nếu SP thuộc nhiều danh mục thì lấy category_id nhỏ nhất.
-create or replace view public.vw_dash_product as
-with cur_cat as (
+-- 1) Snapshot tháng đầu của từng sản phẩm (tháng mới nhất đã có trong vw_dash_product).
+create or replace view public.vw_dash_product_prev as
+select d.product_id,
+       coalesce(d.all_time_quantity_sold, 0) as all_time_quantity_sold,
+       coalesce(d.rating_average, 0)         as rating_average,
+       coalesce(d.review_count, 0)           as review_count,
+       d.crawl_date                          as ym,
+       (select max(crawl_date) from public.product_detail) as cur_ym
+from public.product_detail d
+where d.crawl_date = (select min(crawl_date) from public.product_detail);
+
+-- 2) Giá 1P so với 3P: với mỗi sản phẩm vừa có Tiki Trading (seller_id = 1) vừa có người bán khác ở snapshot mới nhất,
+--    so giá thấp nhất của người bán khác với giá Tiki Trading. gap_pct > 0 nghĩa là người bán khác đắt hơn Tiki Trading.
+--    Dòng category_id IS NULL là tổng toàn bộ danh mục. Chọn danh mục theo quy tắc của vw_dash_product.
+create or replace view public.vw_dash_seller_cmp as
+with m as (select max(crawl_date) as ym from public.product_seller),
+s as (
+  select ps.product_id, ps.seller_id, ps.seller_price
+  from public.product_seller ps, m
+  where ps.crawl_date = m.ym and ps.seller_price > 0
+),
+one as (select product_id, min(seller_price) as p1 from s where seller_id = 1  group by product_id),
+oth as (select product_id, min(seller_price) as p3 from s where seller_id <> 1 group by product_id),
+cur_cat as (
   select distinct on (l.product_id) l.product_id, l.category_id
   from public.dim_product_listing l
   order by l.product_id, l.crawl_date desc, l.category_id
-),
-cur_seller as (
-  select distinct on (s.product_id) s.product_id, s.seller_id, s.seller_name, s.seller_price
-  from public.product_seller s
-  where s.is_current_seller
-  order by s.product_id, s.crawl_date desc, s.seller_product_id
 )
-select
-  p.product_id,
-  c.category_id,
-  k.name                                                    as category_name,
-  case when s.product_id is null then 2
-       when s.seller_id = 1 then 0
-       when s.seller_name ~* '(official|chính hãng|chinh hang|flagship)' then 1
-       else 2 end                                           as seller_group,
-  case when s.product_id is null then -1 else s.seller_price end as seller_price,
-  coalesce(p.all_time_quantity_sold, 0)                     as all_time_quantity_sold,
-  coalesce(p.rating_average, 0)                             as rating_average,
-  coalesce(p.review_count, 0)                               as review_count,
-  coalesce(nullif(btrim(p.brand_name), ''), 'OEM')          as brand_name,
-  coalesce(extract(year from p.created_date)::int, 0)       as created_year,
-  p.product_name
-from public.dim_product p
-join cur_cat c          on c.product_id = p.product_id
-left join cur_seller s  on s.product_id = p.product_id
-left join public.dim_category k on k.category_id = c.category_id;
+select c.category_id,
+       max(k.name)                                                              as category_name,
+       count(*)                                                                 as n_pairs,
+       count(*) filter (where oth.p3 < one.p1)                                  as n_3p_cheaper,
+       count(*) filter (where oth.p3 > one.p1)                                  as n_3p_dearer,
+       round((percentile_cont(0.5) within group
+              (order by (oth.p3::numeric / one.p1 - 1) * 100))::numeric, 2)     as gap_pct
+from one
+join oth     on oth.product_id = one.product_id
+join cur_cat c on c.product_id = one.product_id
+left join public.dim_category k on k.category_id = c.category_id
+where c.category_id <> 11312
+group by grouping sets ((c.category_id), ());
 
--- 2) Số lượt đánh giá theo sao, gộp theo sản phẩm (bỏ trùng review_id giữa các seller_product_id).
---    Dùng materialized view vì phải gộp ~1 triệu dòng fact_review; cần REFRESH sau mỗi lần nạp review mới.
-create materialized view if not exists public.mv_dash_review_stars as
-select
-  product_id,
-  count(distinct review_id) filter (where rating = 1) as r1,
-  count(distinct review_id) filter (where rating = 2) as r2,
-  count(distinct review_id) filter (where rating = 3) as r3,
-  count(distinct review_id) filter (where rating = 4) as r4,
-  count(distinct review_id) filter (where rating = 5) as r5
-from public.fact_review
-group by product_id;
-
-create unique index if not exists ux_mv_dash_review_stars on public.mv_dash_review_stars (product_id);
-
--- 3) Khía cạnh khách hàng phàn nàn: theo sản phẩm, đếm đánh giá 1–2★ CÓ NỘI DUNG và số đánh giá nhắc tới từng khía cạnh.
---    Phân loại bằng KHỚP TỪ KHÓA trên nội dung (đã chuẩn hóa Unicode NFC + chữ thường) → là ước lượng;
---    một đánh giá có thể thuộc nhiều khía cạnh. Thứ tự a1..a7 phải khớp ASPECTS trong dashboard_v2_template.html:
---    a1 Chất lượng sản phẩm · a2 Giao hàng · a3 Đúng mô tả · a4 Đóng gói · a5 Giá cả · a6 Người bán – CSKH · a7 Hàng chính hãng
-create materialized view if not exists public.mv_dash_review_aspect as
-with neg as (
+-- 3) Độ tin cậy của đánh giá. Bỏ trùng review_id giữa các seller_product_id.
+--    bucket: 1 = 1–2★, 2 = 3★, 3 = 4–5★. Có 3 kiểu dòng: theo danh mục (g_cat = 0), theo tháng (g_ym = 0), toàn bộ (cả hai = 1).
+--    ym = 'khong-ro' khi đánh giá không có ngày tạo.
+create materialized view if not exists public.mv_dash_review_trust as
+with r as (
   select distinct on (review_id, product_id)
-         review_id, product_id, lower(normalize(content, NFC)) as t
+         review_id, product_id, rating, purchased, is_photo,
+         coalesce(to_char(review_created_at, 'YYYY-MM'), 'khong-ro') as ym
   from public.fact_review
-  where rating <= 2 and nullif(btrim(content), '') is not null
   order by review_id, product_id
+),
+cur_cat as (
+  select distinct on (l.product_id) l.product_id, l.category_id
+  from public.dim_product_listing l
+  order by l.product_id, l.crawl_date desc, l.category_id
 )
-select
-  product_id,
-  count(*) as neg_total,
-  count(*) filter (where t ~ 'chất lượng|chat luong|kém|tệ|dở|lỗi|hỏng|rách|bể|vỡ|nứt|nhăn|phai|bong|mỏng|mốc|hôi|bẩn|hết hạn|không dùng được|ko dùng được|không hoạt động|mờ') as a1,
-  count(*) filter (where t ~ 'giao|ship|vận chuyển|van chuyen|chậm|trễ|chưa nhận|không nhận được|chờ') as a2,
-  count(*) filter (where t ~ 'sai mô tả|không đúng|ko đúng|không giống|ko giống|khác hình|khác với|sai màu|sai size|sai kích|sai mẫu|giao sai|gửi sai|nhầm|thiếu|không như|ko như|mô tả|quảng cáo|lừa') as a3,
-  count(*) filter (where t ~ 'đóng gói|dong goi|bọc|hộp|móp|méo|bao bì|thùng|gói hàng|bẹp|ẩu|chống sốc|xốp') as a4,
-  count(*) filter (where t ~ 'giá|đắt|mắc|không đáng|ko đáng|tiền|phí|đội giá') as a5,
-  count(*) filter (where t ~ 'cskh|chăm sóc khách|nhân viên|tư vấn|hỗ trợ|hoàn tiền|hoàn trả|trả hàng|đổi trả|đổi hàng|người bán|shop|liên hệ|phản hồi|bảo hành|khiếu nại|thái độ|không trả lời|tổng đài') as a6,
-  count(*) filter (where t ~ 'giả|\yfake\y|nhái|dỏm|không chính hãng|ko chính hãng|hàng thật|replica|lậu') as a7
-from neg
-group by product_id;
+select c.category_id, r.ym,
+       case when r.rating <= 2 then 1 when r.rating = 3 then 2 else 3 end as bucket,
+       grouping(c.category_id) as g_cat,
+       grouping(r.ym)          as g_ym,
+       count(*)                                  as n,
+       count(*) filter (where r.purchased)       as n_purchased,
+       count(*) filter (where r.is_photo)        as n_photo
+from r
+left join cur_cat c on c.product_id = r.product_id
+group by grouping sets ((c.category_id, (case when r.rating <= 2 then 1 when r.rating = 3 then 2 else 3 end)),
+                        (r.ym,          (case when r.rating <= 2 then 1 when r.rating = 3 then 2 else 3 end)),
+                        ((case when r.rating <= 2 then 1 when r.rating = 3 then 2 else 3 end)));
 
-create unique index if not exists ux_mv_dash_review_aspect on public.mv_dash_review_aspect (product_id);
-
--- 4) Chuỗi giá/lượt bán theo NGÀY của từng sản phẩm (dùng cho trang Xu hướng). Mỗi sản phẩm 1 dòng, mỗi ngày 1 số nguyên đóng gói:
---      v = ((lượt_bán_trong_ngày + 1) * 101 + %giảm_giá) * 2 + hết_hàng        (lượt_bán_trong_ngày + 1 = 0 nghĩa là thiếu/không hợp lệ)
---    Ngày không có dữ liệu ghi -1. Lượt bán trong ngày = hiệu của all_time_quantity_sold với NGÀY LIỀN TRƯỚC (cùng seller_product_id),
---    loại các trường hợp dữ liệu thiếu bị ghi thành 0 (q0 = 0), giảm số (q < q0) hoặc nhảy bất thường (>= 5000) — cùng quy tắc với bản CSV.
---    Mỗi sản phẩm chỉ lấy một seller_product_id (nhỏ nhất) để không đếm trùng. Cột d0 = ngày đầu chuỗi, nd = số ngày.
-create materialized view if not exists public.mv_dash_daily_series as
-with rng as (
-  select min(crawl_date) as d0, max(crawl_date) as d1 from public.fact_daily_price
-),
-days as (
-  select generate_series(d0, d1, interval '1 day')::date as d from rng
-),
-pick as (
+-- 4) Giá niêm yết theo danh mục × ngày. Mỗi sản phẩm chỉ lấy một seller_product_id (nhỏ nhất), như mv_dash_daily_series.
+--    Mốc so sánh (lp0, p0) là giá niêm yết / giá bán của chính sản phẩm đó ở ngày đầu tiên có dữ liệu.
+--      list_idx    : giá niêm yết trung bình so với ngày đầu (100 = không đổi; > 100 = người bán nâng giá niêm yết)
+--      price_idx   : giá bán trung bình so với ngày đầu
+--      disc_listed : % giảm giá hiển thị trung bình (discount_rate)
+--      disc_vs_base: % giảm giá THỰC so với giá niêm yết ngày đầu — thấp hơn disc_listed khi giá niêm yết đã bị nâng lên
+--      n_list_up   : số sản phẩm có giá niêm yết cao hơn ngày đầu từ 3% trở lên
+create materialized view if not exists public.mv_dash_price_cat_day as
+with pick as (
   select distinct on (product_id) product_id, seller_product_id
   from public.fact_daily_price
   order by product_id, seller_product_id
 ),
-x as (
-  select f.product_id, f.crawl_date,
-         least(greatest(coalesce(f.discount_rate, 0), 0), 100) as disc,
-         coalesce(f.all_time_quantity_sold, 0) as q,
-         (f.inventory_status = 'out_of_stock') as oos,
-         lag(coalesce(f.all_time_quantity_sold, 0)) over w as q0,
-         lag(f.crawl_date) over w as prev_d
+f as (
+  select f.product_id, f.crawl_date, f.category_id, f.price, f.list_price, f.discount_rate,
+         first_value(f.list_price) over w as lp0,
+         first_value(f.price)      over w as p0
   from public.fact_daily_price f
   join pick p on p.product_id = f.product_id and p.seller_product_id = f.seller_product_id
+  where f.category_id <> 11312 and f.price > 0 and f.list_price > 0
   window w as (partition by f.product_id order by f.crawl_date)
 )
-select
-  p.product_id,
-  (select d0 from rng) as d0,
-  (select count(*) from days) as nd,
-  string_agg(
-    case when x.product_id is null then '-1'
-         else ((case when x.prev_d = x.crawl_date - 1 and x.q0 > 0 and x.q >= x.q0 and x.q - x.q0 < 5000
-                     then (x.q - x.q0) + 1 else 0 end) * 101 + x.disc) * 2 + (case when x.oos then 1 else 0 end) || '' end,
-    ',' order by dy.d) as series
-from pick p
-cross join days dy
-left join x on x.product_id = p.product_id and x.crawl_date = dy.d
-group by p.product_id;
+select f.category_id,
+       max(k.name)                                                         as category_name,
+       f.crawl_date,
+       count(*)                                                            as n,
+       round(avg(f.discount_rate)::numeric, 3)                             as disc_listed,
+       round(avg(100.0 * (1 - f.price::numeric / f.lp0))::numeric, 3)      as disc_vs_base,
+       round(avg(100.0 * f.list_price / f.lp0)::numeric, 3)                as list_idx,
+       round(avg(100.0 * f.price / f.p0)::numeric, 3)                      as price_idx,
+       count(*) filter (where f.list_price > f.lp0 * 1.03)                 as n_list_up,
+       count(*) filter (where f.discount_rate > 0)                         as n_disc
+from f
+left join public.dim_category k on k.category_id = f.category_id
+group by f.category_id, f.crawl_date;
 
-create unique index if not exists ux_mv_dash_daily_series on public.mv_dash_daily_series (product_id);
+create unique index if not exists ux_mv_dash_price_cat_day on public.mv_dash_price_cat_day (category_id, crawl_date);
 
-grant select on public.vw_dash_product        to anon, authenticated;
-grant select on public.mv_dash_daily_series   to anon, authenticated;
-grant select on public.mv_dash_review_stars   to anon, authenticated;
-grant select on public.mv_dash_review_aspect  to anon, authenticated;
+grant select on public.vw_dash_product_prev   to anon, authenticated;
+grant select on public.vw_dash_seller_cmp     to anon, authenticated;
+grant select on public.mv_dash_review_trust   to anon, authenticated;
+grant select on public.mv_dash_price_cat_day  to anon, authenticated;
 
--- Làm mới số sao sau khi có review mới:
---   refresh materialized view concurrently public.mv_dash_review_stars;
---   refresh materialized view concurrently public.mv_dash_review_aspect;
---   refresh materialized view concurrently public.mv_dash_daily_series;   -- sau mỗi lần crawl giá hằng ngày mới
-
--- -----------------------------------------------------------------------------
--- Kiểm tra (tuỳ chọn, chỉ đọc) — chạy để đối chiếu giả định:
---   select count(*) from public.vw_dash_product;                          -- tổng SP
---   select count(*) from public.vw_dash_product where category_id <> 11312; -- sau khi loại Voucher
---   -- SP thuộc >1 danh mục trong cùng snapshot (quy tắc "category_id nhỏ nhất" có ảnh hưởng?):
---   select count(*) from (select product_id from public.dim_product_listing
---     group by product_id, crawl_date having count(distinct category_id) > 1) t;
--- -----------------------------------------------------------------------------
+-- Làm mới sau mỗi lần nạp dữ liệu mới:
+--   refresh materialized view public.mv_dash_review_trust;
+--   refresh materialized view concurrently public.mv_dash_price_cat_day;
