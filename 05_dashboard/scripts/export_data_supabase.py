@@ -13,6 +13,8 @@ import sys
 import time
 import requests
 
+VOUCHER = 11312  # danh mục Voucher luôn bị loại khỏi phân tích (không phải hàng hóa)
+
 
 def read_dotenv(path: Path) -> dict:
     if not path.is_file():
@@ -84,7 +86,7 @@ def export_data_supabase():
     d_to = cfg.get("DAILY_TO") or datetime.now().strftime("%Y-%m-%d")
 
     print("[Supabase] 1. Đang tải dữ liệu sản phẩm (vw_dash_product)...")
-    prod = get_supabase_rows(cfg, "vw_dash_product", "select=*&order=product_id")
+    prod = get_supabase_rows(cfg, "vw_dash_product", f"select=*&category_id=neq.{VOUCHER}&order=product_id")
 
     cats, cat_idx = [], {}
     brands, brand_idx = [], {}
@@ -162,7 +164,7 @@ def export_data_supabase():
         daily = get_supabase_rows(
             cfg,
             "vw_daily_price_analysis",
-            f"select=product_id,seller_product_id,category_id,crawl_date,discount_rate,all_time_quantity_sold,inventory_status&crawl_date=in.({d_from},{d_to})&order=id"
+            f"select=product_id,seller_product_id,category_id,crawl_date,discount_rate,all_time_quantity_sold,inventory_status&crawl_date=in.({d_from},{d_to})&category_id=neq.{VOUCHER}&order=id"
         )
         a, z = {}, {}
         for r in daily:
@@ -233,6 +235,81 @@ def export_data_supabase():
     except Exception as e:
         print(f"[INFO] Bỏ qua khía cạnh phàn nàn: {e}")
 
+    # ---- Các nguồn bổ sung (sql/supabase_views_2.sql). Mỗi nguồn là tuỳ chọn: chưa tạo view thì bỏ qua, giao diện hiện khung "Chờ dữ liệu". ----
+    def num(v, nd=2):
+        if v is None or str(v) == "":
+            return 0
+        x = round(float(v), nd)
+        return int(x) if x == int(x) else x
+
+    # Snapshot THÁNG ĐẦU của từng sản phẩm: [chỉ số SP, đã bán, điểm, lượt đánh giá]; mo = {prev, cur}
+    pm_flat, mo_json = [], None
+    try:
+        prev = get_supabase_rows(cfg, "vw_dash_product_prev", "select=product_id,all_time_quantity_sold,rating_average,review_count,ym,cur_ym&order=product_id")
+        ym_prev = ym_cur = ""
+        for r in prev:
+            pk = str(r["product_id"])
+            if pk not in pid_idx:
+                continue
+            ym_prev, ym_cur = str(r["ym"]), str(r["cur_ym"])
+            pm_flat.extend([pid_idx[pk], float(r.get("all_time_quantity_sold") or 0), round(float(r.get("rating_average") or 0), 1), int(r.get("review_count") or 0)])
+        if pm_flat and ym_prev and ym_cur and ym_prev != ym_cur:
+            mo_json = {"prev": ym_prev, "cur": ym_cur}
+        else:
+            pm_flat = []
+    except Exception as e:
+        print(f"[INFO] Bỏ qua snapshot tháng đầu: {e}")
+
+    # Giá Tiki Trading (1P) so với người bán khác (3P); n rỗng = tổng tất cả danh mục
+    sc_list = []
+    try:
+        for r in get_supabase_rows(cfg, "vw_dash_seller_cmp", "select=category_id,category_name,n_pairs,n_3p_cheaper,n_3p_dearer,gap_pct&order=n_pairs.desc"):
+            sc_list.append({"n": "" if r.get("category_id") is None else str(r.get("category_name") or ""), "np": int(r["n_pairs"]),
+                            "ch": int(r["n_3p_cheaper"]), "de": int(r["n_3p_dearer"]), "g": float(r["gap_pct"]) if r.get("gap_pct") is not None else 0})
+    except Exception as e:
+        print(f"[INFO] Bỏ qua so sánh 1P/3P: {e}")
+
+    # Độ tin cậy của đánh giá: bucket 1 = 1-2 sao, 2 = 3 sao, 3 = 4-5 sao; mỗi dòng [..., số đánh giá, đã mua hàng, có hình ảnh]
+    rt_json = None
+    try:
+        rt = get_supabase_rows(cfg, "mv_dash_review_trust", "select=category_id,ym,bucket,g_cat,g_ym,n,n_purchased,n_photo&order=category_id,ym,bucket")
+        r_cat, r_mon, r_all = [], [], []
+        for r in rt:
+            tail = [int(r["n"]), int(r["n_purchased"]), int(r["n_photo"])]
+            if int(r["g_cat"]) == 0:
+                ck = str(r["category_id"])
+                if ck in cat_idx:
+                    r_cat.append([cat_idx[ck], int(r["bucket"])] + tail)
+            elif int(r["g_ym"]) == 0:
+                r_mon.append([str(r["ym"]), int(r["bucket"])] + tail)
+            else:
+                r_all.append([int(r["bucket"])] + tail)
+        if rt:
+            rt_json = {"cat": r_cat, "mon": r_mon, "all": r_all}
+    except Exception as e:
+        print(f"[INFO] Bỏ qua độ tin cậy đánh giá: {e}")
+
+    # Giá niêm yết x danh mục x ngày; rows phẳng 9 số/dòng: [chỉ số danh mục, chỉ số ngày, n, % giảm hiển thị, % giảm thực,
+    # chỉ số giá niêm yết, chỉ số giá bán, số SP nâng giá niêm yết >= 3%, số SP đang giảm giá]
+    pc_json = None
+    try:
+        pc = get_supabase_rows(cfg, "mv_dash_price_cat_day", "select=category_id,category_name,crawl_date,n,disc_listed,disc_vs_base,list_idx,price_idx,n_list_up,n_disc&order=category_id,crawl_date")
+        if pc:
+            pd0 = min(str(r["crawl_date"])[:10] for r in pc)
+            pd0_dt = datetime.strptime(pd0, "%Y-%m-%d")
+            pc_cats, pc_idx, rows = [], {}, []
+            for r in pc:
+                ck = str(r["category_id"])
+                if ck not in pc_idx:
+                    pc_idx[ck] = len(pc_cats)
+                    pc_cats.append(str(r.get("category_name") or ""))
+                day = (datetime.strptime(str(r["crawl_date"])[:10], "%Y-%m-%d") - pd0_dt).days
+                rows.extend([pc_idx[ck], day, int(r["n"]), num(r.get("disc_listed")), num(r.get("disc_vs_base")), num(r.get("list_idx")),
+                             num(r.get("price_idx")), int(r["n_list_up"]), int(r["n_disc"])])
+            pc_json = {"d0": pd0, "cats": pc_cats, "rows": rows}
+    except Exception as e:
+        print(f"[INFO] Bỏ qua giá niêm yết theo danh mục: {e}")
+
     data = {
         "cats": cats,
         "brands": brands,
@@ -243,13 +320,18 @@ def export_data_supabase():
         "asp": asp_flat,
         "dd": dd_json,
         "dy": dy_flat,
+        "pm": pm_flat,
+        "mo": mo_json,
+        "sc": sc_list,
+        "rt": rt_json,
+        "pc": pc_json,
     }
 
     with open(out_file, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 
     file_size_mb = out_file.stat().st_size / (1024 * 1024)
-    print(f"\n[SUPABASE HOÀN TẤT] products={len(prod)} cats={len(cats)} brands={len(brands)} daily_series={dy_products} review_stars={rs_products} aspect={asp_products} size={file_size_mb:.2f}MB (trong {time.time()-t0:.2f}s)")
+    print(f"\n[SUPABASE HOÀN TẤT] products={len(prod)} cats={len(cats)} brands={len(brands)} daily_series={dy_products} review_stars={rs_products} aspect={asp_products} prev_month={len(pm_flat) // 4} seller_cmp={len(sc_list)} review_trust={0 if rt_json is None else len(rt_json["cat"]) + len(rt_json["mon"]) + len(rt_json["all"])} price_cat_day={0 if pc_json is None else len(pc_json["rows"]) // 9} size={file_size_mb:.2f}MB (trong {time.time()-t0:.2f}s)")
 
 
 if __name__ == "__main__":
