@@ -76,7 +76,7 @@ python 05_dashboard/build.py --no-open
      SUPABASE_KEY=sb_publishable_... (hoặc anon key công khai)
      ```
      *(Lưu ý: Chỉ dùng anon key công khai, tuyệt đối không dùng secret key).*
-  2. Đảm bảo các View trong `sql/supabase_views.sql` đã được khởi tạo trên Supabase.
+  2. Đảm bảo các View trong `sql/supabase_views.sql` **và** `sql/supabase_views_2.sql` đã được khởi tạo trên Supabase (chạy lần lượt trong SQL Editor). `supabase_views_2.sql` cung cấp dữ liệu cho bộ lọc theo tháng, so sánh Tiki Trading với người bán khác, độ tin cậy đánh giá và giá niêm yết theo danh mục/ngày; thiếu file này dashboard vẫn chạy nhưng các khối đó hiện "Chờ dữ liệu". Sau mỗi lần nạp dữ liệu mới, làm mới bằng `refresh materialized view` (xem cuối file SQL). Danh mục Voucher (11312) luôn bị loại.
   3. Chạy `python 05_dashboard/build.py`. Script sẽ gọi `export_data_supabase.py` để lấy dữ liệu qua PostgREST API.
 
 Sau khi build hoàn tất, file `dashboard_v2.html` được tạo ra hoàn chỉnh (khoảng ~5–6 MB) và tự động mở trên trình duyệt mặc định.
@@ -104,5 +104,6 @@ Sau khi build hoàn tất, file `dashboard_v2.html` được tạo ra hoàn ch�
 │
 └── sql/                           # Định nghĩa View & Lập lịch trên Supabase
     ├── supabase_views.sql         # DDL tạo View và Materialized Views tối ưu cho Dashboard
+    ├── supabase_views_2.sql       # View bổ sung: tháng đầu, 1P/3P, độ tin cậy đánh giá, giá niêm yết theo ngày
     └── supabase_schedule_refresh.sql # Lịch cron pg_cron tự động làm mới Materialized Views
 ```
